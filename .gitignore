@@ -1,0 +1,35 @@
+# =====================================================================
+# .gitignore – Dateien, die rein LOKAL auf dem Raspberry Pi bleiben
+# =====================================================================
+# Alles, was hier eingetragen ist, wird NICHT auf GitHub hochgeladen
+# und bei späteren PlanaCord-Updates NICHT überschrieben!
+
+# --- 1. Persönliche Maschinen- & Kalibrierungsdaten ---
+# Deine angepassten Parameter und dein Hardware-Passwort:
+user_settings.json
+
+# Deine gespeicherten Arbeitsplätze / Ankerpunkt-Profile:
+workspaces.json
+
+# Lokaler Status des Update-Timers & WLAN-Zugangsdaten (für Schritt 2C):
+update_status.json
+wifi_config.json
+
+# --- 2. Hochgeladene G-Code-Dateien der Benutzer ---
+G_Code/
+
+# --- 3. Automatisch erzeugte Python-Zwischendateien ---
+__pycache__/
+*.pyc
+*.pyo
+
+# --- 4. Lokale Build- & Editor-Ordner (PlatformIO & VS Code) ---
+.pio/
+.vscode/
+
+# --- 5. Eventuelle temporäre Testdateien ---
+_selftest_*.json
+*.bak
+
+# --- 6. Icon-Generator ---
+create_icons.py

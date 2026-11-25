@@ -1,0 +1,2568 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PlanaCord CNC Steuerung</title>
+    <!-- Verknüpfung zur Web-App-Konfiguration (Handy-Vollbild & Drehsperre) -->
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icon-180.png">
+    <meta name="theme-color" content="#1e1e2f">
+    <style>
+        /* ============================================================== */
+        /* FARBSCHEMATA (CSS-Variablen)                                   */
+        /* Standard = Dunkel (Werkstatt)                                  */
+        /* ============================================================== */
+        :root {
+            --bg-body: #161623;
+            --bg-card: #232338;
+            --bg-inset: #161623;
+            --bg-bar: #1b1b2d;
+            --bg-bar-owner: #143326;
+            --bg-bar-locked: #332214;
+            --bg-btn: #3a3a55;
+            --bg-selected: #2a3a52;
+
+            --border-main: #353552;
+            --border-card: transparent;
+            --border-input: #4a4a6a;
+            --border-hold: rgba(255,255,255,0.25);
+
+            --text-main: #f0f0f5;
+            --text-hint: #cfd0e0;
+            --text-muted: #aaa;
+            --text-btn: #ffffff;
+            --text-on-accent: #000000;
+            --text-on-success: #000000;
+            --text-on-warn: #000000;
+
+            --color-primary: #4db8ff;
+            --color-success: #00e676;
+            --color-pos: #00e676;
+            --color-status: #ffcc00;
+            --color-warn: #ff9800;
+            --color-err: #ff5252;
+            --color-tight: #e91e63;
+            --color-loose: #607d8b;
+            --shadow-card: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        /* SCHEMA 2: Tageslicht (Hell – ideal bei viel Licht / Fenster) */
+        [data-theme="light"] {
+            --bg-body: #e9edf3;
+            --bg-card: #ffffff;
+            --bg-inset: #f3f5f9;
+            --bg-bar: #dde3ec;
+            --bg-bar-owner: #d4f5e2;
+            --bg-bar-locked: #ffe6c2;
+            --bg-btn: #d6dde8;
+            --bg-selected: #d6eaff;
+
+            --border-main: #c2cbd8;
+            --border-card: #d0d7e2;
+            --border-input: #9aa6b8;
+            --border-hold: rgba(0,0,0,0.2);
+
+            --text-main: #181c24;
+            --text-hint: #3b4454;
+            --text-muted: #556070;
+            --text-btn: #181c24;
+            --text-on-accent: #ffffff;
+            --text-on-success: #ffffff;
+            --text-on-warn: #181c24;
+
+            --color-primary: #0066cc;
+            --color-success: #0d8a47;
+            --color-pos: #0a7a3e;
+            --color-status: #a65b00;
+            --color-warn: #f59e0b;
+            --color-err: #cc0000;
+            --color-tight: #c2185b;
+            --color-loose: #455a64;
+            --shadow-card: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        /* SCHEMA 3: Hochkontrast (Tiefschwarz & klare Rahmen – Schutzbrille/Staub) */
+        [data-theme="contrast"] {
+            --bg-body: #000000;
+            --bg-card: #0c0c0c;
+            --bg-inset: #000000;
+            --bg-bar: #111111;
+            --bg-bar-owner: #003314;
+            --bg-bar-locked: #3d2400;
+            --bg-btn: #222222;
+            --bg-selected: #2a2a00;
+
+            --border-main: #ffffff;
+            --border-card: #ffffff;
+            --border-input: #ffffff;
+            --border-hold: #ffffff;
+
+            --text-main: #ffffff;
+            --text-hint: #eeeeee;
+            --text-muted: #dddddd;
+            --text-btn: #ffffff;
+            --text-on-accent: #000000;
+            --text-on-success: #000000;
+            --text-on-warn: #000000;
+
+            --color-primary: #ffee00;
+            --color-success: #00ff66;
+            --color-pos: #00ff66;
+            --color-status: #ffee00;
+            --color-warn: #ffaa00;
+            --color-err: #ff4444;
+            --color-tight: #ff0077;
+            --color-loose: #445566;
+            --shadow-card: none;
+        }
+
+        /* SCHEMA 4: Industrie-Grau (Sachlicher CNC-/Maschinen-Look) */
+        [data-theme="industrial"] {
+            --bg-body: #25282c;
+            --bg-card: #32363c;
+            --bg-inset: #202327;
+            --bg-bar: #2a2e33;
+            --bg-bar-owner: #1f3b2c;
+            --bg-bar-locked: #42301b;
+            --bg-btn: #494f57;
+            --bg-selected: #2c435c;
+
+            --border-main: #4a5058;
+            --border-card: #434850;
+            --border-input: #636a73;
+            --border-hold: rgba(255,255,255,0.25);
+
+            --text-main: #eef0f2;
+            --text-hint: #c7ccd2;
+            --text-muted: #a6aeb8;
+            --text-btn: #ffffff;
+            --text-on-accent: #ffffff;
+            --text-on-success: #000000;
+            --text-on-warn: #000000;
+
+            --color-primary: #2b82d9;
+            --color-success: #2ec27e;
+            --color-pos: #4ade80;
+            --color-status: #f5b942;
+            --color-warn: #f08c00;
+            --color-err: #f87171;
+            --color-tight: #d6336c;
+            --color-loose: #5c6b73;
+            --shadow-card: 0 3px 10px rgba(0,0,0,0.25);
+        }
+
+        /* === GRUNDLAYOUT: 100% Bildschirmhöhe, KEIN Scrollen === */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            margin: 0; padding: 0;
+            width: 100%; height: 100dvh;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            background: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* === 1. FESTE KOPFZEILE === */
+        header {
+            background: var(--bg-card);
+            padding: 8px 12px;
+            border-bottom: 2px solid var(--border-main);
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .header-left {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .pos-badge {
+            font-size: 1.02rem;
+            font-weight: bold;
+            color: var(--color-pos);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .status-bar {
+            font-size: 0.78rem;
+            color: var(--color-status);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        @media (max-width: 480px) {
+            header { padding: 6px 8px; gap: 6px; }
+            .pos-badge { font-size: 0.85rem; }
+            .mode-btn { padding: 5px 7px; font-size: 0.78rem; }
+            .btn-estop { padding: 5px 8px; font-size: 0.78rem; }
+        }
+
+        .mode-switch {
+            display: flex;
+            background: var(--bg-inset);
+            border: 1px solid var(--border-main);
+            border-radius: 8px;
+            padding: 3px;
+        }
+        .mode-btn {
+            background: transparent; color: var(--text-muted); border: none;
+            padding: 6px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: bold; cursor: pointer;
+        }
+        .mode-btn.active { background: var(--color-primary); color: var(--text-on-accent); }
+
+        /* SICHERHEIT: NOT-STOPP bleibt in ALLEN Farbschemata signalrot! */
+        .btn-estop {
+            background: #d50000; color: #fff; border: 2px solid #ff5252;
+            padding: 7px 12px; border-radius: 8px; font-weight: bold; font-size: 0.85rem; cursor: pointer;
+        }
+        .btn-estop:active { transform: scale(0.95); background: #ff1744; }
+
+        /* === 2. HAUPTBEREICH (füllt exakt den Rest des Bildschirms) === */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 10px;
+            max-width: 1100px;
+            width: 100%;
+            margin: 0 auto;
+        }
+        .view-section { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+        .view-section.active { display: flex; }
+
+        /* === ALLGEMEINE ELEMENTE === */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: 12px;
+            padding: 14px;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        h2 { margin: 0 0 8px 0; font-size: 1.05rem; color: var(--color-primary); text-align: center; }
+        p.hint { margin: 0 0 12px 0; font-size: 0.88rem; color: var(--text-hint); text-align: center; line-height: 1.35; }
+
+        button {
+            background: var(--bg-btn); color: var(--text-btn); border: 1px solid transparent;
+            padding: 10px 14px; border-radius: 8px; font-size: 0.95rem;
+            cursor: pointer; transition: 0.15s; user-select: none;
+        }
+        button:active { transform: scale(0.96); }
+        button:disabled { opacity: 0.45; cursor: not-allowed; }
+        [data-theme="contrast"] button { border-color: #ffffff; }
+
+        .btn-primary { background: var(--color-primary); color: var(--text-on-accent); font-weight: bold; }
+        .btn-success { background: var(--color-success); color: var(--text-on-success); font-weight: bold; }
+        .btn-warn { background: var(--color-warn); color: var(--text-on-warn); font-weight: bold; }
+        .btn-tight { background: var(--color-tight); color: #ffffff; font-weight: bold; }
+        .btn-loose { background: var(--color-loose); color: #ffffff; font-weight: bold; }
+        .btn-hold {
+            padding: 20px 16px; font-size: 1.05rem; font-weight: bold;
+            touch-action: none;
+            border: 2px solid var(--border-hold);
+        }
+
+        input[type="number"], input[type="text"], select {
+            background: var(--bg-inset); color: var(--text-main); border: 1px solid var(--border-input);
+            border-radius: 6px; padding: 8px; font-size: 0.95rem; text-align: center; width: 100%;
+        }
+
+        /* === KOMFORT-MODUS (6-Schritte-Assistent) === */
+        .wizard-progress {
+            display: flex; justify-content: center; gap: 6px; margin-bottom: 10px; flex-shrink: 0;
+        }
+        .step-dot {
+            flex: 1; max-width: 80px; height: 6px; border-radius: 4px; background: var(--border-main);
+        }
+        .step-dot.done { background: var(--color-success); }
+        .step-dot.current { background: var(--color-primary); }
+
+        .wizard-step {
+            display: none; flex: 1; flex-direction: column; justify-content: space-between;
+            gap: 10px; min-height: 0; overflow: hidden;
+        }
+        .wizard-step.active { display: flex; }
+
+        .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0; }
+        .tool-btn { padding: 16px 8px; font-size: 1rem; font-weight: bold; border: 2px solid transparent; }
+        .tool-btn.selected { background: var(--bg-selected); border-color: var(--color-primary); color: var(--color-primary); }
+
+        .geo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .geo-field label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 3px; }
+        .geo-full { grid-column: span 2; }
+
+        .wizard-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: auto; }
+        .wizard-nav button { flex: 1; padding: 13px; font-weight: bold; }
+
+        .comfort-job-body {
+            flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+        }
+        .comfort-job-col {
+            flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+        }
+
+        /* === EXPERTEN-MODUS (Tabs) === */
+        .tab-bar { display: flex; gap: 6px; margin-bottom: 10px; flex-shrink: 0; }
+        .tab-btn {
+            flex: 1; padding: 9px 4px; font-size: 0.85rem; font-weight: bold;
+            background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-card);
+        }
+        .tab-btn.active { background: var(--color-primary); color: var(--text-on-accent); }
+
+        .tab-pane { display: none; flex: 1; flex-direction: column; gap: 10px; overflow: hidden; }
+        .tab-pane.active { display: flex; }
+
+        /* === STEUERKREUZ (Jog-Pad) === */
+        .step-row { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+        .btn-step { padding: 7px 10px; font-size: 0.85rem; }
+        .btn-step.active { background: var(--color-primary); color: var(--text-on-accent); font-weight: bold; }
+
+        .jog-grid {
+            display: grid; grid-template-columns: repeat(3, 98px);
+            justify-content: center; gap: 8px; margin: 6px 0;
+        }
+        .jog-btn, .btn-home {
+            height: 62px; padding: 4px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            line-height: 1.15; font-size: 1.1rem; font-weight: bold;
+        }
+        .jog-btn { background: var(--color-primary); color: var(--text-on-accent); }
+        .btn-home { background: var(--color-warn); color: var(--text-on-warn); }
+        .jog-btn small, .btn-home small { font-size: 0.72rem; margin-top: 2px; white-space: nowrap; }
+
+        /* === RIEMENSPANNER-RASTER === */
+        .belt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .belt-box {
+            background: var(--bg-inset); border: 1px solid var(--border-main);
+            padding: 8px; border-radius: 8px; text-align: center;
+        }
+        .belt-box strong { display: block; font-size: 0.82rem; margin-bottom: 6px; }
+        .belt-box button { padding: 7px 8px; font-size: 0.8rem; width: 46%; }
+
+        .direct-xy { display: flex; gap: 6px; align-items: center; justify-content: center; }
+        .direct-xy input { width: 85px; }
+
+        /* === RESPONSIVE WEICHE FÜR LAPTOP / TABLET === */
+        @media (min-width: 760px) {
+            .tab-pane.active.expert-split {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 14px;
+                align-items: stretch;
+            }
+            .comfort-job-body {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px;
+            }
+            .jog-grid { grid-template-columns: repeat(3, 115px); gap: 10px; }
+            .jog-btn, .btn-home { height: 74px; }
+        }
+
+        /* === QUERFORMAT-SPERRE NUR FÜR KLEINE HANDYS === */
+        #rotate-warning {
+            display: none; position: fixed; inset: 0; z-index: 9999;
+            background: var(--bg-body); color: var(--text-main);
+            flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px;
+        }
+        @media (max-height: 460px) and (orientation: landscape) {
+            #rotate-warning { display: flex; }
+        }
+
+        /* === STAFFELSTAB-LEISTE & BEOBACHTER-SPERRE === */
+        .control-bar {
+            background: var(--bg-bar);
+            border-bottom: 1px solid var(--border-main);
+            padding: 5px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.82rem;
+            flex-shrink: 0;
+        }
+        .control-bar.is-owner { background: var(--bg-bar-owner); border-bottom-color: var(--color-success); }
+        .control-bar.is-locked { background: var(--bg-bar-locked); border-bottom-color: var(--color-warn); }
+        #control-text {
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .control-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .control-bar button { padding: 5px 10px; font-size: 0.8rem; font-weight: bold; }
+
+        /* Fester, unverzerrter Button für Sprache (Flagge) & Farbschema (SVG) */
+        .control-bar .btn-gui-opts {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-main);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 29px;
+            padding: 0 8px;
+            flex-shrink: 0;
+        }
+        .flag-icon {
+            width: 21px;
+            height: 14px;
+            object-fit: cover;
+            border-radius: 2px;
+            border: 1px solid rgba(128, 128, 128, 0.45);
+            display: block;
+            flex-shrink: 0;
+        }
+        .palette-svg {
+            width: 16px;
+            height: 16px;
+            display: block;
+            flex-shrink: 0;
+            fill: currentColor;
+        }
+
+        main.locked-ui {
+            opacity: 0.42;
+            pointer-events: none;
+            filter: grayscale(40%);
+            transition: opacity 0.2s;
+        }
+
+        /* === AUFTRAG / G-CODE VERWALTUNG === */
+        .file-list {
+            flex: 1; overflow-y: auto; background: var(--bg-inset);
+            border: 1px solid var(--border-main); border-radius: 8px;
+            padding: 6px; display: flex; flex-direction: column; gap: 6px; min-height: 90px;
+        }
+        .file-item {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            background: var(--bg-card); padding: 7px 9px; border-radius: 6px;
+            border: 1px solid var(--border-card); cursor: pointer; font-size: 0.84rem;
+        }
+        .file-item.selected { border-color: var(--color-primary); background: var(--bg-selected); }
+        .file-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .report-box {
+            flex: 1; overflow-y: auto; background: var(--bg-inset);
+            border: 1px solid var(--border-main); border-radius: 8px;
+            padding: 10px; font-size: 0.84rem; line-height: 1.4;
+        }
+        .rep-ok { color: var(--color-pos); font-weight: bold; }
+        .rep-err { color: var(--color-err); }
+        .rep-warn { color: var(--color-status); }
+
+        /* === AUFTRAGS-FORTSCHRITTSBALKEN === */
+        .job-panel {
+            display: none; background: var(--bg-inset); border: 1px solid var(--color-primary);
+            border-radius: 8px; padding: 10px; flex-direction: column; gap: 8px;
+        }
+        .job-panel.visible { display: flex; }
+        .progress-track {
+            width: 100%; height: 14px; background: var(--border-main); border-radius: 7px; overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%; width: 0%; background: var(--color-success); transition: width 0.4s ease;
+        }
+        #job-percent, #c-job-percent { color: var(--color-pos) !important; }
+        #job-msg, #c-job-msg { color: var(--color-status) !important; }
+
+        /* === EINSTELLUNGS-POPUP (SPRACHE & FARBSCHEMA) === */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 5000;
+            background: rgba(0, 0, 0, 0.65);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal-box {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 2px solid var(--border-main);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 420px;
+            padding: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-main);
+            padding-bottom: 8px;
+        }
+        .modal-header h3 { margin: 0; font-size: 1.05rem; color: var(--color-primary); }
+        .modal-section-title {
+            font-size: 0.82rem; font-weight: bold; color: var(--text-muted);
+            text-transform: uppercase; margin-bottom: 6px;
+        }
+        .theme-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .theme-card {
+            background: var(--bg-inset);
+            color: var(--text-main);
+            border: 2px solid var(--border-main);
+            border-radius: 10px;
+            padding: 10px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .theme-card.active {
+            border-color: var(--color-primary);
+            background: var(--bg-selected);
+        }
+        .theme-swatches { display: flex; gap: 5px; }
+        .swatch {
+            width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.6);
+        }
+
+        /* Flaggen-Auswahl im Einstellungs-Fenster */
+        .lang-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .lang-btn {
+            background: var(--bg-inset);
+            color: var(--text-main);
+            border: 2px solid var(--border-main);
+            border-radius: 10px;
+            padding: 9px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .lang-btn.active {
+            border-color: var(--color-primary);
+            background: var(--bg-selected);
+        }
+        .lang-btn .flag-icon {
+            width: 24px;
+            height: 16px;
+        }
+
+/* === PARAMETER-MENÜ (Offen & Geschützt) === */
+        input[type="password"] {
+            background: var(--bg-inset);
+            color: var(--text-main);
+            border: 1px solid var(--border-input);
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 0.92rem;
+            text-align: center;
+            width: 100%;
+        }
+
+        /* Bei 5 Reitern im Experten-Modus auf schmalen Handys Text etwas kompakter halten */
+        @media (max-width: 540px) {
+            .tab-btn {
+                font-size: 0.72rem;
+                padding: 7px 2px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+        }
+
+        /* Auf dem Handy darf der Parameter-Tab in sich scrollen, damit alle Eingabefelder gut bedienbar bleiben */
+        #tab-params {
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        #tab-params .param-card {
+            justify-content: flex-start;
+            gap: 8px;
+        }
+        /* Auf Laptop/Tablet: beide Karten nebeneinander mit festem Fußbereich und interner Scroll-Liste */
+        @media (min-width: 760px) {
+            #tab-params {
+                overflow: hidden;
+            }
+            #tab-params .param-card {
+                min-height: 0;
+                overflow: hidden;
+            }
+            .param-scroll {
+                flex: 1;
+                min-height: 0;
+                overflow-y: auto;
+                padding-right: 4px;
+            }
+        }
+
+        .param-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .param-field label {
+            display: block;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            margin-bottom: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .param-field input, .param-field select {
+            padding: 6px;
+            font-size: 0.88rem;
+        }
+        .param-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: auto;
+            padding-top: 6px;
+            border-top: 1px solid var(--border-main);
+            flex-shrink: 0;
+        }
+        /* Dezenter Warn-Button für die endgültige Werkseinstellung */
+        .btn-danger-outline {
+            background: transparent;
+            color: var(--color-err);
+            border: 1px solid var(--color-err);
+            font-size: 0.84rem;
+            font-weight: bold;
+            padding: 7px 10px;
+        }
+        .btn-danger-outline:hover:not(:disabled) {
+            background: rgba(255, 82, 82, 0.14);
+        }
+
+        /* Schloss-Leiste & Zustand für den geschützten Hardware-Bereich */
+        .hw-lock-bar {
+            background: var(--bg-inset);
+            border: 1px solid var(--color-warn);
+            border-radius: 8px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .hw-lock-bar.unlocked {
+            border-color: var(--color-success);
+        }
+        .hw-derived-bar {
+            background: var(--bg-inset);
+            border: 1px solid var(--border-main);
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 0.76rem;
+            color: var(--color-pos);
+            text-align: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        /* Gesperrte Hardware-Felder optisch deutlich als schreibgeschützt kennzeichnen */
+        .hw-fields-locked {
+            opacity: 0.52;
+            transition: opacity 0.2s;
+        }
+        .pw-change-box {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px dashed var(--border-main);
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .pw-change-box.visible {
+            display: flex;
+        }
+
+    </style>
+</head>
+<body>
+
+<!-- Hinweis-Sperre, falls ein Smartphone quer gedreht wird -->
+<div id="rotate-warning">
+    <h2 style="font-size: 1.5rem;" data-i18n="rotate.title">📱 Bitte Handy hochkant halten</h2>
+    <p class="hint" data-i18n="rotate.hint">Für eine sichere Bedienung ohne Scrollen ist die Handy-Ansicht auf das Hochformat optimiert.</p>
+</div>
+
+<!-- 1. FESTE KOPFZEILE (Immer sichtbar) -->
+<header>
+    <div class="header-left">
+        <div class="pos-badge">X: <span id="pos-x">{{x}}</span> | Y: <span id="pos-y">{{y}}</span> mm</div>
+        <div id="status" class="status-bar" >Bereit.</div>
+    </div>
+    <div class="header-right">
+        <div class="mode-switch">
+            <button id="btn-mode-comfort" class="mode-btn active" onclick="setMode('comfort')" data-i18n="header.mode_comfort">Komfort</button>
+            <button id="btn-mode-expert" class="mode-btn" onclick="setMode('expert')" data-i18n="header.mode_expert">Experte</button>
+        </div>
+        <button class="btn-estop" onclick="emergencyStop()" data-i18n="header.estop">STOPP</button>
+    </div>
+</header>
+
+<!-- Staffelstab-Leiste (Anmelden / Beobachter-Status + Sprache & Farbschema) -->
+<div id="control-bar" class="control-bar">
+    <span id="control-text" data-i18n="control.connecting">⚪ Verbinde...</span>
+    <div class="control-actions">
+        <button id="btn-claim" class="btn-success" onclick="claimControl()" data-i18n="control.btn_claim">🔑 Steuerung übernehmen</button>
+        <button id="btn-release" style="display:none; background:#607d8b; color:#fff;" onclick="releaseControl()" data-i18n="control.btn_release">Freigeben</button>
+        <button id="btn-gui-settings" class="btn-gui-opts" onclick="openGuiModal()" title="Sprache & Farbschema">
+            <img id="current-lang-flag" class="flag-icon" src="/api/languages/flag/de" alt="DE" style="display:none;">
+            <!-- Scharfes SVG-Farbpaletten-Symbol (verzert sich auf keinem Handy!) -->
+            <svg class="palette-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2C6.49 2 2 6.03 2 11c0 3.87 3.13 7 7 7h1.5c.83 0 1.5.67 1.5 1.5 0 .39-.15.74-.39 1.01-.23.26-.38.61-.38.99 0 .83.67 1.5 1.5 1.5H14c4.97 0 9-4.03 9-9 0-4.97-4.49-9-11-9zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 8 6.5 8 8 8.67 8 9.5 7.33 11 6.5 11zm3-4C8.67 7 8 6.33 8 5.5S8.67 4 9.5 4s1.5.67 1.5 1.5S10.33 7 9.5 7zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 4 14.5 4s1.5.67 1.5 1.5S15.33 7 14.5 7zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 8 17.5 8s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+            </svg>
+        </button>
+        <button id="btn-fullscreen" class="btn-gui-opts" onclick="toggleFullscreen()" title="Vollbild">⛶</button>
+    </div>
+</div>
+
+<!-- POPUP-FENSTER: Sprache & Farbschema (funktioniert immer – auch als Beobachter!) -->
+<div id="gui-modal" class="modal-backdrop" onclick="if(event.target === this) cancelGuiModal()">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 data-i18n="modal.title">🎨 Ansicht &amp; Sprache</h3>
+            <button style="padding:4px 10px; font-weight:bold;" onclick="cancelGuiModal()">✕</button>
+        </div>
+
+        <!-- 1. Farbschema-Auswahl -->
+        <div>
+            <div class="modal-section-title" data-i18n="modal.theme_section">Farbschema wählen</div>
+            <div class="theme-grid">
+                <button class="theme-card" data-theme-opt="dark" onclick="applyTheme('dark')">
+                    <div class="theme-swatches">
+                        <span class="swatch" style="background:#161623;"></span>
+                        <span class="swatch" style="background:#4db8ff;"></span>
+                        <span class="swatch" style="background:#00e676;"></span>
+                    </div>
+                    <span data-i18n="modal.theme_dark">🌙 Dunkel</span>
+                </button>
+                <button class="theme-card" data-theme-opt="light" onclick="applyTheme('light')">
+                    <div class="theme-swatches">
+                        <span class="swatch" style="background:#ffffff;"></span>
+                        <span class="swatch" style="background:#0066cc;"></span>
+                        <span class="swatch" style="background:#0d8a47;"></span>
+                    </div>
+                    <span data-i18n="modal.theme_light">☀️ Tageslicht</span>
+                </button>
+                <button class="theme-card" data-theme-opt="contrast" onclick="applyTheme('contrast')">
+                    <div class="theme-swatches">
+                        <span class="swatch" style="background:#000000;"></span>
+                        <span class="swatch" style="background:#ffee00;"></span>
+                        <span class="swatch" style="background:#00ff66;"></span>
+                    </div>
+                    <span data-i18n="modal.theme_contrast">⚡ Hochkontrast</span>
+                </button>
+                <button class="theme-card" data-theme-opt="industrial" onclick="applyTheme('industrial')">
+                    <div class="theme-swatches">
+                        <span class="swatch" style="background:#32363c;"></span>
+                        <span class="swatch" style="background:#2b82d9;"></span>
+                        <span class="swatch" style="background:#f08c00;"></span>
+                    </div>
+                    <span data-i18n="modal.theme_industrial">🏭 Industrie</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Sprachauswahl (wird automatisch aus dem Ordner languages/ befüllt) -->
+        <div>
+            <div class="modal-section-title" data-i18n="modal.lang_section">Sprache wählen</div>
+            <div id="lang-grid" class="lang-grid"></div>
+        </div>
+
+        <button class="btn-primary" onclick="confirmGuiModal()" data-i18n="modal.btn_done">Fertig</button>
+    </div>
+</div>
+
+<!-- 2. HAUPTBEREICH -->
+<main id="main-area" class="locked-ui">
+
+    <!-- ========================================================== -->
+    <!-- ANSICHT A: KOMFORT-MODUS (Geführter 6-Schritte-Assistent)  -->
+    <!-- ========================================================== -->
+    <section id="view-comfort" class="view-section active">
+        <div class="wizard-progress">
+            <div class="step-dot current" id="dot-1"></div>
+            <div class="step-dot" id="dot-2"></div>
+            <div class="step-dot" id="dot-3"></div>
+            <div class="step-dot" id="dot-4"></div>
+            <div class="step-dot" id="dot-5"></div>
+            <div class="step-dot" id="dot-6"></div>
+        </div>
+
+        <!-- SCHRITT 1: Werkzeug & Mitte -->
+        <div id="wiz-1" class="wizard-step active card">
+            <div>
+                <h2 data-i18n="wizard.step1_title">Schritt 1: Werkzeug &amp; Aufstellen</h2>
+                <p class="hint" data-i18n-html="wizard.step1_hint">Montiere dein Werkzeug und stelle die Plattform etwa in die <b>Mitte</b> der Arbeitsfläche.</p>
+                <div class="tool-grid">
+                    <button class="tool-btn selected" onclick="selectTool('router', this)">⚙️ <span data-i18n="tools.router">Kantenfräse</span></button>
+                    <button class="tool-btn" onclick="selectTool('laser', this)">🔴 <span data-i18n="tools.laser">Laserdiode</span></button>
+                    <button class="tool-btn" onclick="selectTool('plotter', this)">✏️ <span data-i18n="tools.plotter">Plotterstift</span></button>
+                    <button class="tool-btn" onclick="selectTool('knife', this)">🔪 <span data-i18n="tools.knife">Schleppmesser</span></button>
+                </div>
+            </div>
+            <div class="wizard-nav">
+                <button class="btn-primary" onclick="goWizardStep(2)" data-i18n="wizard.btn_confirm_next">Bestätigen &amp; Weiter ▶</button>
+            </div>
+        </div>
+
+        <!-- SCHRITT 2: Ankerpunkte vermessen oder Profil wählen -->
+        <div id="wiz-2" class="wizard-step card">
+            <div>
+                <h2 data-i18n="wizard.step2_title">Schritt 2: Arbeitsfläche / Ankerpunkte</h2>
+                <div class="geo-field" style="margin-bottom: 8px;">
+                    <label data-i18n="geo.load_profile">Gespeicherten Arbeitsplatz laden:</label>
+                    <select id="c-workspace-select" onchange="applyWorkspaceDropdown('c')"></select>
+                </div>
+                <div class="geo-grid">
+                    <div class="geo-field"><label data-i18n="geo.side_bottom">Vorne (A1↔A4) mm</label><input type="number" id="c-bottom" value="2000"></div>
+                    <div class="geo-field"><label data-i18n="geo.side_right">Rechts (A4↔A3) mm</label><input type="number" id="c-right" value="1500"></div>
+                    <div class="geo-field"><label data-i18n="geo.side_top">Hinten (A2↔A3) mm</label><input type="number" id="c-top" value="2000"></div>
+                    <div class="geo-field"><label data-i18n="geo.side_left">Links (A1↔A2) mm</label><input type="number" id="c-left" value="1500"></div>
+                    <div class="geo-field geo-full"><label data-i18n="geo.diag_long">Diagonale (Vorne Links A1 ↔ Hinten Rechts A3) mm</label><input type="number" id="c-diag" value="2500"></div>
+                    <div class="geo-field geo-full"><input type="text" id="c-savename" data-i18n-placeholder="geo.save_placeholder" placeholder="Optional: Name zum Speichern (z.B. Werkbank)"></div>
+                </div>
+            </div>
+            <div class="wizard-nav">
+                <button onclick="goWizardStep(1)" data-i18n="wizard.btn_back">◀ Zurück</button>
+                <button class="btn-primary" onclick="submitGeometry('c', true)" data-i18n="wizard.btn_apply_next">Übernehmen &amp; Weiter ▶</button>
+            </div>
+        </div>
+
+        <!-- SCHRITT 3: Alle 4 Riemen gleichzeitig ausfahren -->
+        <div id="wiz-3" class="wizard-step card">
+            <div>
+                <h2 data-i18n="wizard.step3_title">Schritt 3: Zahnriemen ausfahren</h2>
+                <p class="hint" data-i18n-html="wizard.step3_hint">
+                    Halte den Button gedrückt, um alle 4 Zahnriemen bis zu den Ankerpunkten (+ Reserve) auszufahren.<br>
+                    <b>Lässt du los, stoppen alle Motoren sofort.</b>
+                </p>
+                <button class="btn-loose btn-hold" style="width: 100%;"
+                        onpointerdown="startHoldBelt('extend')" onpointerup="stopHoldBelt()"
+                        onpointerleave="stopHoldBelt()" onpointercancel="stopHoldBelt()"
+                        data-i18n-html="wizard.btn_extend_all">
+                    📤 ALLE 4 RIEMEN AUSFAHREN<br><small>(Gedrückt halten)</small>
+                </button>
+            </div>
+            <div class="wizard-nav">
+                <button onclick="goWizardStep(2)" data-i18n="wizard.btn_back">◀ Zurück</button>
+                <button class="btn-primary" onclick="goWizardStep(4)" data-i18n="wizard.btn_belts_extended">Riemen sind ausgefahren ▶</button>
+            </div>
+        </div>
+
+        <!-- SCHRITT 4: Einhängen & gleichzeitig Spannen -->
+        <div id="wiz-4" class="wizard-step card">
+            <div>
+                <h2 data-i18n="wizard.step4_title">Schritt 4: Einhängen &amp; Spannen</h2>
+                <p class="hint" data-i18n-html="wizard.step4_hint">
+                    1. Hänge jetzt alle 4 Zahnriemen in die Ankerplatten ein.<br>
+                    2. Halte danach den grünen Button gedrückt, bis alle Riemen über die Federn sauber gespannt sind.
+                </p>
+                <button class="btn-success btn-hold" style="width: 100%;"
+                        onpointerdown="startHoldBelt('tension')" onpointerup="stopHoldBelt()"
+                        onpointerleave="stopHoldBelt()" onpointercancel="stopHoldBelt()"
+                        data-i18n-html="wizard.btn_tension_all">
+                    📥 ALLE 4 RIEMEN SPANNEN<br><small>(Gedrückt halten – Loslassen stoppt)</small>
+                </button>
+            </div>
+            <div class="wizard-nav">
+                <button onclick="goWizardStep(3)" data-i18n="wizard.btn_back">◀ Zurück</button>
+                <button class="btn-success" onclick="confirmReady()" data-i18n="wizard.btn_ready">✔ Gespannt – Maschine bereit!</button>
+            </div>
+        </div>
+
+        <!-- SCHRITT 5: Startpunkt anfahren (Komfort-Steuerung) -->
+        <div id="wiz-5" class="wizard-step card">
+            <div>
+                <h2><span data-i18n="wizard.step5_title">Schritt 5: Startpunkt wählen</span> (<span id="active-tool-label">Kantenfräse</span>)</h2>
+                <p class="hint" id="comfort-limits-info" style="margin-bottom: 6px;">
+                    Erlaubt X: {{min_x|int}}–{{max_x|int}} | Y: {{min_y|int}}–{{max_y|int}} mm
+                </p>
+                <div class="step-row">
+                    <button class="btn-step" onclick="setStep(10, this)">10 mm</button>
+                    <button class="btn-step active" onclick="setStep(50, this)">50 mm</button>
+                    <button class="btn-step" onclick="setStep(100, this)">100 mm</button>
+                </div>
+                <div class="jog-grid">
+                    <div></div>
+                    <button class="jog-btn" onclick="jog(0, stepSize)">▲<small data-i18n="jog.back">Hinten</small></button>
+                    <div></div>
+                    <button class="jog-btn" onclick="jog(-stepSize, 0)">◄<small data-i18n="jog.left">Links</small></button>
+                    <button class="btn-home" onclick="goHome()">HOME<small data-i18n="jog.home_sub">Mitte</small></button>
+                    <button class="jog-btn" onclick="jog(stepSize, 0)">►<small data-i18n="jog.right">Rechts</small></button>
+                    <div></div>
+                    <button class="jog-btn" onclick="jog(0, -stepSize)">▼<small data-i18n="jog.front">Vorne</small></button>
+                    <div></div>
+                </div>
+            </div>
+            <div class="wizard-nav">
+                <button onclick="goWizardStep(1)" data-i18n="wizard.btn_reconfigure">🔄 Neu einrichten</button>
+                <button class="btn-primary" onclick="goWizardStep(6)" data-i18n="wizard.btn_choose_job">📂 Auftrag wählen ▶</button>
+            </div>
+        </div>
+
+        <!-- SCHRITT 6: G-Code wählen, prüfen & starten (Komfort-Modus) -->
+        <div id="wiz-6" class="wizard-step card">
+            <h2 data-i18n="wizard.step6_title">Schritt 6: Auftrag wählen &amp; starten</h2>
+
+            <div class="comfort-job-body">
+                <!-- Bereich 1: Upload & Dateiliste (USB + Ordner G_Code) -->
+                <div class="comfort-job-col">
+                    <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                        <button class="btn-primary" style="flex:1; padding:8px;"
+                                onclick="document.getElementById('gcode-upload-input').click()"
+                                data-i18n="job.btn_upload">
+                            ⬆️ Datei hochladen
+                        </button>
+                        <button style="padding:8px 12px;" onclick="loadGcodeFiles()" data-i18n="job.btn_refresh">
+                            🔄 USB / Liste
+                        </button>
+                    </div>
+                    <div id="c-gcode-file-list" class="file-list">
+                        <div style="color:var(--text-muted); text-align:center; padding:12px;" data-i18n="job.loading_files">Lade Dateiliste...</div>
+                    </div>
+                </div>
+
+                <!-- Bereich 2: Prüfbericht & laufender Fortschritt -->
+                <div class="comfort-job-col">
+                    <div id="c-gcode-report" class="report-box">
+                        <span style="color:var(--text-muted);" data-i18n-html="job.select_hint">Wähle eine Datei aus dem Ordner <b>G_Code</b> oder direkt von einem eingesteckten <b>USB-Stick</b> aus, um sie auf Formatfehler und Arbeitsbereich zu prüfen.</span>
+                    </div>
+
+                    <!-- Fortschritts-Anzeige im Komfort-Modus (erscheint nur während des Laufs) -->
+                    <div id="c-job-progress-panel" class="job-panel">
+                        <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:bold;">
+                            <span id="c-job-title">Auftrag</span>
+                            <span id="c-job-percent">0 %</span>
+                        </div>
+                        <div class="progress-track">
+                            <div id="c-job-progress-fill" class="progress-fill"></div>
+                        </div>
+                        <div id="c-job-msg" style="font-size:0.78rem;">Bereit.</div>
+                        <div style="display:flex; gap:8px;">
+                            <button id="c-btn-job-pause" class="btn-warn" style="flex:1; padding:8px;" onclick="togglePauseJob()" data-i18n="job.btn_pause">⏸ Pause</button>
+                            <button id="c-btn-job-cancel" style="flex:1; padding:8px; background:#d50000; color:#fff; font-weight:bold;" onclick="cancelJob()" data-i18n="job.btn_cancel">⏹ Abbrechen</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="wizard-nav" style="flex-shrink: 0;">
+                <button id="c-btn-back-pos" onclick="goWizardStep(5)" data-i18n="wizard.btn_back_pos">◀ Positionieren</button>
+                <button id="c-btn-start-job" class="btn-success" onclick="startSelectedGcode()" disabled data-i18n="job.btn_start">
+                    ▶ Auftrag starten
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- ANSICHT B: EXPERTEN-MODUS (Cockpit mit Reitern / Tabs)     -->
+    <!-- ========================================================== -->
+    <section id="view-expert" class="view-section">
+        <div class="tab-bar">
+            <button class="tab-btn active" onclick="setExpertTab('jog', this)" data-i18n="tabs.jog">🎮 Steuerung</button>
+            <button class="tab-btn" onclick="setExpertTab('belts', this)" data-i18n="tabs.belts">📏 Riemen</button>
+            <button class="tab-btn" onclick="setExpertTab('geo', this)" data-i18n="tabs.geo">📐 Geometrie</button>
+            <button class="tab-btn" onclick="setExpertTab('sys', this)" data-i18n="tabs.job">⚙️ Auftrag</button>
+            <button class="tab-btn" onclick="setExpertTab('params', this)" data-i18n="tabs.params">🛠️ Parameter</button>
+        </div>
+
+        <!-- TAB 1: Steuerung (Jog & Direktfahrt – auf Laptop 2-spaltig!) -->
+        <div id="tab-jog" class="tab-pane active expert-split">
+            <div class="card">
+                <h2 data-i18n="jog.title">Steuerkreuz (Jogging)</h2>
+                <div class="step-row">
+                    <button class="btn-step" onclick="setStep(1, this)">1 mm</button>
+                    <button class="btn-step active" onclick="setStep(10, this)">10 mm</button>
+                    <button class="btn-step" onclick="setStep(50, this)">50 mm</button>
+                    <button class="btn-step" onclick="setStep(100, this)">100 mm</button>
+                </div>
+                <div class="jog-grid">
+                    <div></div>
+                    <button class="jog-btn" onclick="jog(0, stepSize)">▲<small><span data-i18n="jog.back">Hinten</span> (+Y)</small></button>
+                    <div></div>
+                    <button class="jog-btn" onclick="jog(-stepSize, 0)">◄<small><span data-i18n="jog.left">Links</span> (-X)</small></button>
+                    <button class="btn-home" onclick="goHome()">HOME<small data-i18n="jog.home_sub">Mitte</small></button>
+                    <button class="jog-btn" onclick="jog(stepSize, 0)">►<small><span data-i18n="jog.right">Rechts</span> (+X)</small></button>
+                    <div></div>
+                    <button class="jog-btn" onclick="jog(0, -stepSize)">▼<small><span data-i18n="jog.front">Vorne</span> (-Y)</small></button>
+                    <div></div>
+                </div>
+            </div>
+
+            <div class="card" style="gap: 12px;">
+                <h2 data-i18n="jog.direct_title">Direktfahrt &amp; Kalibrierung</h2>
+                <p class="hint" id="expert-limits-info" style="margin:0;">
+                    Sicherer Bereich: X {{min_x|int}}–{{max_x|int}} | Y {{min_y|int}}–{{max_y|int}} mm
+                </p>
+                <div class="direct-xy">
+                    <label>X:</label><input type="number" id="input-x" value="{{x}}">
+                    <label>Y:</label><input type="number" id="input-y" value="{{y}}">
+                    <button class="btn-success" onclick="moveAbsolute()" data-i18n="jog.btn_go">Los</button>
+                </div>
+                <button class="btn-warn" onclick="setHome()" data-i18n="jog.btn_set_home">📍 Aktuellen Standort als Zentrum (Home) setzen</button>
+            </div>
+        </div>
+
+        <!-- TAB 2: Riemen (Einzeln + Alle 4 gemeinsam) -->
+        <div id="tab-belts" class="tab-pane expert-split">
+            <div class="card">
+                <h2 data-i18n="belts.single_title">Einzel-Riemen (±1 mm)</h2>
+                <div class="belt-grid">
+                    <div class="belt-box">
+                        <strong data-i18n="belts.m2">M2 (Hinten Links)</strong>
+                        <button class="btn-tight" onclick="tension(2, -1.0)">-1</button>
+                        <button class="btn-loose" onclick="tension(2, 1.0)">+1</button>
+                    </div>
+                    <div class="belt-box">
+                        <strong data-i18n="belts.m3">M3 (Hinten Rechts)</strong>
+                        <button class="btn-tight" onclick="tension(3, -1.0)">-1</button>
+                        <button class="btn-loose" onclick="tension(3, 1.0)">+1</button>
+                    </div>
+                    <div class="belt-box">
+                        <strong data-i18n="belts.m1">M1 (Vorne Links)</strong>
+                        <button class="btn-tight" onclick="tension(1, -1.0)">-1</button>
+                        <button class="btn-loose" onclick="tension(1, 1.0)">+1</button>
+                    </div>
+                    <div class="belt-box">
+                        <strong data-i18n="belts.m4">M4 (Vorne Rechts)</strong>
+                        <button class="btn-tight" onclick="tension(4, -1.0)">-1</button>
+                        <button class="btn-loose" onclick="tension(4, 1.0)">+1</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="gap: 10px;">
+                <h2 data-i18n="belts.all_title">Alle 4 Riemen (Gedrückt halten)</h2>
+                <button class="btn-loose btn-hold"
+                        onpointerdown="startHoldBelt('extend')" onpointerup="stopHoldBelt()"
+                        onpointerleave="stopHoldBelt()" onpointercancel="stopHoldBelt()"
+                        data-i18n="belts.btn_extend_short">
+                    📤 ALLE 4 AUSFAHREN (Halten)
+                </button>
+                <button class="btn-success btn-hold"
+                        onpointerdown="startHoldBelt('tension')" onpointerup="stopHoldBelt()"
+                        onpointerleave="stopHoldBelt()" onpointercancel="stopHoldBelt()"
+                        data-i18n="belts.btn_tension_short">
+                    📥 ALLE 4 SPANNEN (Halten)
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 3: Geometrie & Arbeitsplätze -->
+        <div id="tab-geo" class="tab-pane">
+            <div class="card" style="flex:1; gap: 10px;">
+                <h2 data-i18n="geo.title">Ankerpunkte vermessen &amp; Profile verwalten</h2>
+                <div class="geo-field">
+                    <label data-i18n="geo.load_profile">Gespeicherten Arbeitsplatz laden:</label>
+                    <select id="e-workspace-select" onchange="applyWorkspaceDropdown('e')"></select>
+                </div>
+                <div class="geo-grid">
+                    <div class="geo-field"><label data-i18n="geo.side_bottom">Vorne (A1↔A4) mm</label><input type="number" id="e-bottom" value="2000"></div>
+                    <div class="geo-field"><label data-i18n="geo.side_right">Rechts (A4↔A3) mm</label><input type="number" id="e-right" value="1500"></div>
+                    <div class="geo-field"><label data-i18n="geo.side_top">Hinten (A2↔A3) mm</label><input type="number" id="e-top" value="2000"></div>
+                    <div class="geo-field"><label data-i18n="geo.side_left">Links (A1↔A2) mm</label><input type="number" id="e-left" value="1500"></div>
+                    <div class="geo-field"><label data-i18n="geo.diag_short">Diagonale (A1↔A3) mm</label><input type="number" id="e-diag" value="2500"></div>
+                    <div class="geo-field"><label data-i18n="geo.profile_label">Profilname (optional)</label><input type="text" id="e-savename" data-i18n-placeholder="geo.profile_placeholder" placeholder="z.B. Werkbank"></div>
+                </div>
+                <button class="btn-primary" onclick="submitGeometry('e', false)" data-i18n="geo.btn_calc">📐 Geometrie berechnen &amp; aktivieren</button>
+            </div>
+        </div>
+
+        <!-- TAB 4: Auftrag / G-Code Upload, USB-Stick & Format-Prüfung -->
+        <div id="tab-sys" class="tab-pane expert-split">
+            <!-- Karte 1: Upload & Dateiliste -->
+            <div class="card" style="gap: 8px; overflow: hidden;">
+                <h2 data-i18n="job.files_title">📂 G-Code Dateien (Lokal &amp; USB)</h2>
+                <div style="display: flex; gap: 6px;">
+                    <input type="file" id="gcode-upload-input"
+                           accept=".gcode,.nc,.ngc,.tap,.cnc,.gco,.gc,.txt"
+                           style="display:none;" onchange="uploadGcodeFile()">
+                    <button class="btn-primary" style="flex:1; padding:8px;"
+                            onclick="document.getElementById('gcode-upload-input').click()"
+                            data-i18n="job.btn_upload">
+                        ⬆️ Datei hochladen
+                    </button>
+                    <button style="padding:8px 12px;" onclick="loadGcodeFiles()" data-i18n="job.btn_refresh">
+                        🔄 USB / Liste
+                    </button>
+                </div>
+                <div id="gcode-file-list" class="file-list">
+                    <div style="color:var(--text-muted); text-align:center; padding:12px;" data-i18n="job.loading_files">Lade Dateiliste...</div>
+                </div>
+            </div>
+
+            <!-- Karte 2: Prüfbericht & Fortschritt -->
+            <div class="card" style="gap: 8px; overflow: hidden;">
+                <h2 data-i18n="job.check_title">🔍 Format- &amp; Sicherheitsprüfung</h2>
+                <div id="gcode-report" class="report-box">
+                    <span style="color:var(--text-muted);" data-i18n-html="job.select_hint">Wähle eine Datei aus dem Ordner <b>G_Code</b> oder direkt von einem eingesteckten <b>USB-Stick</b> aus, um sie auf Formatfehler und Arbeitsbereich zu prüfen.</span>
+                </div>
+
+                <!-- Fortschritts-Anzeige (erscheint automatisch, sobald ein Auftrag läuft) -->
+                <div id="job-progress-panel" class="job-panel">
+                    <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:bold;">
+                        <span id="job-title">Auftrag</span>
+                        <span id="job-percent">0 %</span>
+                    </div>
+                    <div class="progress-track">
+                        <div id="job-progress-fill" class="progress-fill"></div>
+                    </div>
+                    <div id="job-msg" style="font-size:0.78rem;">Bereit.</div>
+                    <div style="display:flex; gap:8px;">
+                        <button id="btn-job-pause" class="btn-warn" style="flex:1; padding:8px;" onclick="togglePauseJob()" data-i18n="job.btn_pause">⏸ Pause</button>
+                        <button id="btn-job-cancel" style="flex:1; padding:8px; background:#d50000; color:#fff; font-weight:bold;" onclick="cancelJob()" data-i18n="job.btn_cancel">⏹ Abbrechen</button>
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:8px;">
+                    <button id="btn-revalidate" style="flex:1;" onclick="validateSelectedGcode()" disabled data-i18n="job.btn_revalidate">
+                        🔍 Erneut prüfen
+                    </button>
+                    <button id="btn-start-job" class="btn-success" style="flex:1;" disabled
+                            onclick="startSelectedGcode()" data-i18n="job.btn_start">
+                        ▶ Auftrag starten
+                    </button>
+                </div>
+            </div>
+        </div>
+
+<!-- TAB 5: Parameter-Menü (Links: Offener Bereich | Rechts: Passwortgeschützter Hardware-Bereich) -->
+        <div id="tab-params" class="tab-pane expert-split">
+
+            <!-- KARTE 1: OFFENER BEREICH (Betrieb & Komfort – ohne Passwort änderbar) -->
+            <div class="card param-card">
+                <h2 data-i18n="params.open_title">⚙️ Betrieb &amp; Komfort (Offen)</h2>
+                <p class="hint" style="margin-bottom:4px; font-size:0.8rem;" data-i18n="params.open_hint">
+                    Geschwindigkeit, Rampe, Sicherheitsrand &amp; Timer – jederzeit im Stillstand änderbar.
+                </p>
+
+                <!-- Scrollbarer Eingabebereich für die offenen Betriebs-Parameter -->
+                <div class="param-scroll">
+                    <div class="param-grid">
+                        <div class="param-field">
+                            <label data-i18n="params.max_speed">Max. Tempo (Schritte/s)</label>
+                            <input type="number" step="10" id="p-MAX_SPEED_STEPS_PER_SEC">
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.min_speed">Start-Tempo (Schritte/s)</label>
+                            <input type="number" step="10" id="p-MIN_SPEED_STEPS_PER_SEC">
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.ramp_dist">Rampenlänge (mm)</label>
+                            <input type="number" step="1" id="p-RAMP_DISTANCE_MM">
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.interp_step">Segmentlänge (mm)</label>
+                            <input type="number" step="0.5" id="p-INTERPOLATION_STEP_MM">
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.safe_border">Sicherheitsrand (mm)</label>
+                            <input type="number" step="5" id="p-SAFE_BORDER_MM">
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.belt_extra">Riemen-Reserve (mm)</label>
+                            <input type="number" step="5" id="p-BELT_EXTRA_FEED_MM">
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.belt_tension">Max. Spannweg (mm)</label>
+                            <input type="number" step="5" id="p-BELT_MAX_TENSION_EXTRA_MM">
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.ctrl_timeout">Staffelstab-Timeout (s)</label>
+                            <input type="number" step="10" id="p-CONTROL_TIMEOUT_SEC">
+                        </div>
+                        <div class="param-field" style="grid-column: span 2;">
+                            <label data-i18n="params.update_days">Update-Hinweis (Tage)</label>
+                            <input type="number" step="1" id="p-UPDATE_REMINDER_DAYS">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feste Buttons unten: Speichern & getrennte Werkseinstellung NUR für den offenen Bereich -->
+                <div class="param-actions">
+                    <button class="btn-success" onclick="saveOpenParams()" data-i18n="params.btn_save_open">
+                        💾 Betriebs-Parameter speichern
+                    </button>
+                    <button class="btn-danger-outline" onclick="resetOpenParams()" data-i18n="params.btn_factory_reset">
+                        ↩️ Auf Werkseinstellung zurücksetzen
+                    </button>
+                </div>
+            </div>
+
+            <!-- KARTE 2: PASSWORTGESCHÜTZTER BEREICH (Kritische Hardware-Parameter) -->
+            <div class="card param-card">
+                <h2 data-i18n="params.hw_title">🔒 Hardware-Parameter (Geschützt)</h2>
+
+                <!-- Live-Kontrollzeile: zeigt berechnete Schritte/mm, Umfang & aktuelles Arbeitsfeld -->
+                <div id="hw-derived-bar" class="hw-derived-bar">...</div>
+
+                <!-- Schloss-Leiste: Zum Entsperren mit Passwort bzw. Wieder-Sperren -->
+                <div id="hw-lock-bar" class="hw-lock-bar">
+                    <!-- Ansicht im GESPERRTEN Zustand -->
+                    <div id="hw-locked-controls" style="display:flex; flex-direction:column; gap:6px;">
+                        <div style="font-size:0.78rem; color:var(--text-hint); text-align:center;" data-i18n="params.hw_locked_hint">
+                            Kritische Mechanik- &amp; Motordaten. Zum Bearbeiten bitte zuerst mit dem Hardware-Passwort entsperren.
+                        </div>
+                        <div id="hw-default-pw-hint" style="display:none; font-size:0.75rem; color:var(--color-status); text-align:center;" data-i18n="params.hw_default_pw_hint">
+                            Hinweis: Aktuell ist noch das Start-Passwort aktiv (1234).
+                        </div>
+                        <div style="display:flex; gap:6px;">
+                            <input type="password" id="hw-unlock-input" style="flex:1;"
+                                   data-i18n-placeholder="params.pw_placeholder"
+                                   placeholder="Hardware-Passwort eingeben"
+                                   onkeydown="if(event.key==='Enter') unlockHardwareParams()">
+                            <button class="btn-warn" style="white-space:nowrap; padding:7px 12px;"
+                                    onclick="unlockHardwareParams()" data-i18n="params.btn_unlock">
+                                🔓 Entsperren
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Ansicht im ENTSPERRTEN Zustand -->
+                    <div id="hw-unlocked-controls" style="display:none; align-items:center; justify-content:space-between; gap:8px;">
+                        <span style="font-size:0.78rem; color:var(--color-pos); font-weight:bold;" data-i18n="params.hw_unlocked_banner">
+                            🔓 Entsperrt – Änderungen wirken sofort auf die Motoren!
+                        </span>
+                        <button style="padding:5px 10px; font-size:0.78rem; white-space:nowrap;"
+                                onclick="lockHardwareParams()" data-i18n="params.btn_lock">
+                            🔒 Wieder sperren
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scrollbarer Bereich mit allen geschützten Hardware-Feldern (standardmäßig disabled!) -->
+                <div id="hw-fields-wrapper" class="param-scroll hw-fields-locked">
+                    <div class="param-grid">
+                        <div class="param-field">
+                            <label data-i18n="params.motor_steps">Motor-Vollschritte / U</label>
+                            <input type="number" step="1" class="hw-input" id="p-MOTOR_FULL_STEPS" disabled>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.microsteps">Mikroschritte (Treiber)</label>
+                            <select class="hw-input" id="p-MICROSTEPS" disabled>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="4">4</option>
+                                <option value="8">8</option>
+                                <option value="16">16</option>
+                                <option value="32">32</option>
+                                <option value="64">64</option>
+                                <option value="128">128</option>
+                            </select>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.belt_pitch">Zahnteilung (mm)</label>
+                            <input type="number" step="0.1" class="hw-input" id="p-BELT_PITCH_MM" disabled>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.pulley_teeth">Zähne Zahnscheibe</label>
+                            <input type="number" step="1" class="hw-input" id="p-PULLEY_TEETH" disabled>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.sled_w">Schlittenbreite X (mm)</label>
+                            <input type="number" step="1" class="hw-input" id="p-SLED_WIDTH_X" disabled>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.sled_l">Schlittenlänge Y (mm)</label>
+                            <input type="number" step="1" class="hw-input" id="p-SLED_LENGTH_Y" disabled>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.dir_m1">Drehrichtung M1 (VL)</label>
+                            <select class="hw-input" id="p-DIR_M1" disabled>
+                                <option value="1" data-i18n="params.dir_normal">+1 (Normal)</option>
+                                <option value="-1" data-i18n="params.dir_invert">-1 (Invertiert)</option>
+                            </select>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.dir_m2">Drehrichtung M2 (HL)</label>
+                            <select class="hw-input" id="p-DIR_M2" disabled>
+                                <option value="1" data-i18n="params.dir_normal">+1 (Normal)</option>
+                                <option value="-1" data-i18n="params.dir_invert">-1 (Invertiert)</option>
+                            </select>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.dir_m3">Drehrichtung M3 (HR)</label>
+                            <select class="hw-input" id="p-DIR_M3" disabled>
+                                <option value="1" data-i18n="params.dir_normal">+1 (Normal)</option>
+                                <option value="-1" data-i18n="params.dir_invert">-1 (Invertiert)</option>
+                            </select>
+                        </div>
+                        <div class="param-field">
+                            <label data-i18n="params.dir_m4">Drehrichtung M4 (VR)</label>
+                            <select class="hw-input" id="p-DIR_M4" disabled>
+                                <option value="1" data-i18n="params.dir_normal">+1 (Normal)</option>
+                                <option value="-1" data-i18n="params.dir_invert">-1 (Invertiert)</option>
+                            </select>
+                        </div>
+                        <div class="param-field" style="grid-column: span 2;">
+                            <label data-i18n="params.preload">Voraus-Puffer (Segmente)</label>
+                            <input type="number" step="1" class="hw-input" id="p-PRELOAD_SEGMENTS" disabled>
+                        </div>
+                    </div>
+
+                    <!-- Passwort ändern (erscheint erst, wenn der Hardware-Bereich entsperrt wurde) -->
+                    <div id="pw-change-box" class="pw-change-box">
+                        <div style="font-size:0.78rem; font-weight:bold; color:var(--color-primary);" data-i18n="params.pw_change_title">
+                            🔑 Hardware-Passwort ändern
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                            <input type="password" id="hw-new-pw1" data-i18n-placeholder="params.pw_new_placeholder" placeholder="Neues Passwort (mind. 4 Zeichen)">
+                            <input type="password" id="hw-new-pw2" data-i18n-placeholder="params.pw_confirm_placeholder" placeholder="Neues Passwort wiederholen">
+                        </div>
+                        <button style="padding:7px;" onclick="changeHardwarePassword()" data-i18n="params.btn_change_pw">
+                            Passwort speichern
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Feste Buttons unten: Speichern (mit Doppelbestätigung) & getrennte Hardware-Werkseinstellung -->
+                <div class="param-actions">
+                    <button id="btn-save-hw" class="btn-warn" onclick="saveHardwareParams()" disabled data-i18n="params.btn_save_hw">
+                        💾 Hardware-Parameter speichern
+                    </button>
+                    <button id="btn-reset-hw" class="btn-danger-outline" onclick="resetHardwareParams()" disabled data-i18n="params.btn_factory_reset">
+                        ↩️ Auf Werkseinstellung zurücksetzen
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+<script>
+    // =====================================================================
+    // 1. MEHRSPRACHIGKEIT (i18n – inkl. Live-Übersetzung der Server-Meldungen)
+    // =====================================================================
+    let currentLang = 'de';
+    let langStrings = {};
+    let availableLanguages = [];
+    let lastStatusState = { key: 'header.status_ready', vars: {}, fallback: 'Bereit.' };
+    let lastLimits = {
+        min_x: Number("{{min_x}}"), max_x: Number("{{max_x}}"),
+        min_y: Number("{{min_y}}"), max_y: Number("{{max_y}}")
+    };
+    let lastFilesData = null;
+    let lastReportCache = null;
+
+    function t(path, vars = {}) {
+        const val = path.split('.').reduce((obj, k) => (obj && obj[k] !== undefined) ? obj[k] : null, langStrings);
+        if (val === null || val === undefined) return path;
+        let str = String(val);
+        Object.keys(vars).forEach(k => {
+            str = str.replaceAll('{' + k + '}', vars[k]);
+        });
+        return str;
+    }
+
+    function setStatus(text) {
+        lastStatusState = { key: null, vars: {}, fallback: text };
+        document.getElementById('status').innerText = text;
+    }
+
+    function setStatusKey(key, vars = {}, fallback = '') {
+        lastStatusState = { key: key, vars: vars, fallback: fallback };
+        const translated = t(key, vars);
+        document.getElementById('status').innerText = (translated !== key) ? translated : (fallback || key);
+    }
+
+    function formatServerMessage(obj) {
+        if (obj && obj.msg_key) {
+            const translated = t(obj.msg_key, obj.msg_vars || {});
+            if (translated !== obj.msg_key) return translated;
+        }
+        return (obj && obj.message) ? obj.message : '';
+    }
+
+    function setServerStatus(obj) {
+        if (obj && obj.msg_key) {
+            setStatusKey(obj.msg_key, obj.msg_vars || {}, obj.message || '');
+        } else if (obj && obj.message) {
+            setStatus(obj.message);
+        }
+    }
+
+    async function initLanguages() {
+        try {
+            const res = await apiFetch('/api/languages');
+            const data = await res.json();
+            if (data.status === 'ok') {
+                availableLanguages = data.languages || [];
+                renderLanguageButtons();
+                const saved = localStorage.getItem('planacord_lang');
+                const validCodes = availableLanguages.map(l => l.code);
+                const startLang = (saved && validCodes.includes(saved)) ? saved : (data.default || 'de');
+                await setLanguage(startLang);
+            }
+        } catch (e) {}
+    }
+
+    function renderLanguageButtons() {
+        const grid = document.getElementById('lang-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        availableLanguages.forEach(lang => {
+            const btn = document.createElement('button');
+            btn.className = 'lang-btn';
+            btn.dataset.langCode = lang.code;
+            btn.onclick = () => setLanguage(lang.code);
+
+            if (lang.flag_url) {
+                const img = document.createElement('img');
+                img.className = 'flag-icon';
+                img.src = lang.flag_url;
+                img.alt = lang.code.toUpperCase();
+                btn.appendChild(img);
+            }
+            const span = document.createElement('span');
+            span.innerText = lang.name;
+            btn.appendChild(span);
+            grid.appendChild(btn);
+        });
+    }
+
+    async function setLanguage(code) {
+        try {
+            const res = await apiFetch('/api/languages/' + encodeURIComponent(code));
+            const data = await res.json();
+            if (data.status !== 'ok') return;
+
+            currentLang = data.code;
+            langStrings = data.strings || {};
+            localStorage.setItem('planacord_lang', currentLang);
+            document.documentElement.lang = currentLang;
+
+            const langObj = availableLanguages.find(l => l.code === currentLang);
+            const flagEl = document.getElementById('current-lang-flag');
+            if (flagEl) {
+                if (langObj && langObj.flag_url) {
+                    flagEl.src = langObj.flag_url;
+                    flagEl.alt = currentLang.toUpperCase();
+                    flagEl.style.display = 'block';
+                } else {
+                    flagEl.style.display = 'none';
+                }
+            }
+
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.langCode === currentLang);
+            });
+
+            applyTranslations();
+        } catch (e) {}
+    }
+
+    function applyTranslations() {
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            el.innerText = t(el.dataset.i18n);
+        });
+        document.querySelectorAll('[data-i18n-html]').forEach(el => {
+            el.innerHTML = t(el.dataset.i18nHtml);
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+            el.placeholder = t(el.dataset.i18nPlaceholder);
+        });
+
+        // Aktuelle Statuszeile sofort in die neu gewählte Sprache übersetzen
+        if (lastStatusState.key) {
+            setStatusKey(lastStatusState.key, lastStatusState.vars, lastStatusState.fallback);
+        }
+
+        const toolLabel = document.getElementById('active-tool-label');
+        if (toolLabel) toolLabel.innerText = t('tools.' + selectedToolKey);
+
+        updateLimitsUI(lastLimits.min_x, lastLimits.max_x, lastLimits.min_y, lastLimits.max_y);
+        renderWorkspaceDropdowns();
+
+        if (lastFilesData) {
+            renderFileListInto(document.getElementById('gcode-file-list'), lastFilesData);
+            renderFileListInto(document.getElementById('c-gcode-file-list'), lastFilesData);
+        }
+        if (lastReportCache) {
+            renderValidationReport(lastReportCache.filename, lastReportCache.report);
+        }
+
+        if (lastSettingsCache) {
+            renderDerivedParamsInfo(lastSettingsCache.derived);
+        }
+
+        pollControlStatus();
+    }
+
+    // =====================================================================
+    // 2. GERÄTE-ID & STAFFELSTAB-LOGIK
+    // =====================================================================
+    let clientId = localStorage.getItem('planacord_client_id');
+    if (!clientId) {
+        clientId = 'dev_' + Math.random().toString(36).substring(2, 10);
+        localStorage.setItem('planacord_client_id', clientId);
+    }
+    let clientName = localStorage.getItem('planacord_client_name') || '';
+    let hasControl = false;
+    let currentOwnerName = '';
+
+    function apiFetch(url, options = {}) {
+        options.headers = Object.assign({}, options.headers || {}, {
+            'X-Client-ID': clientId
+        });
+        return fetch(url, options);
+    }
+
+    async function pollControlStatus() {
+        try {
+            const res = await apiFetch('/api/control/status');
+            const data = await res.json();
+            if (data.status !== 'ok') return;
+
+            hasControl = data.is_owner;
+            currentOwnerName = data.owner_name;
+
+            const bar = document.getElementById('control-bar');
+            const txt = document.getElementById('control-text');
+            const btnClaim = document.getElementById('btn-claim');
+            const btnRelease = document.getElementById('btn-release');
+            const mainArea = document.getElementById('main-area');
+
+            bar.classList.remove('is-owner', 'is-locked');
+
+            if (data.is_owner) {
+                bar.classList.add('is-owner');
+                txt.innerText = t('control.active', {name: data.owner_name});
+                btnClaim.style.display = 'none';
+                btnRelease.style.display = 'inline-block';
+                mainArea.classList.remove('locked-ui');
+                if (data.job && (data.job.status === 'running' || data.job.status === 'paused' || lastJobStatus === 'running' || lastJobStatus === 'paused')) {
+                    updatePositionUI(data.x, data.y);
+                }
+            } else if (data.has_owner) {
+                bar.classList.add('is-locked');
+                txt.innerText = t('control.observer', {name: data.owner_name});
+                btnClaim.innerText = t('control.btn_takeover');
+                btnClaim.className = 'btn-warn';
+                btnClaim.style.display = 'inline-block';
+                btnRelease.style.display = 'none';
+                mainArea.classList.add('locked-ui');
+                updatePositionUI(data.x, data.y);
+            } else {
+                txt.innerText = t('control.free');
+                btnClaim.innerText = t('control.btn_claim');
+                btnClaim.className = 'btn-success';
+                btnClaim.style.display = 'inline-block';
+                btnRelease.style.display = 'none';
+                mainArea.classList.add('locked-ui');
+            }
+
+            if (data.job) updateJobUI(data.job);
+        } catch (e) {}
+    }
+
+    async function claimControl() {
+        if (!clientName) {
+            const input = prompt(t('control.prompt_name'), t('control.default_name'));
+            if (input === null) return;
+            clientName = input.trim() || t('control.default_name');
+            localStorage.setItem('planacord_client_name', clientName);
+        }
+
+        let force = false;
+        if (!hasControl && currentOwnerName) {
+            const ok = confirm(t('control.confirm_takeover', {owner: currentOwnerName}));
+            if (!ok) return;
+            force = true;
+        }
+
+        const res = await apiFetch('/api/control/claim', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name: clientName, force: force})
+        });
+        const data = await res.json();
+        setServerStatus(data);
+        await pollControlStatus();
+    }
+
+    async function releaseControl() {
+        const res = await apiFetch('/api/control/release', {method: 'POST'});
+        const data = await res.json();
+        setServerStatus(data);
+        await pollControlStatus();
+    }
+
+    // =====================================================================
+    // 3. ALLGEMEINE UI-STEUERUNG, MODI & KOMFORT-ASSISTENT
+    // =====================================================================
+    let stepSize = 10;
+    let isHolding = false;
+    let workspacesCache = {};
+    let selectedToolKey = 'router';
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await initLanguages();
+        loadWorkspaces();
+        loadGcodeFiles();
+        loadParameters(); // Aktuelle Maschinen-Parameter beim Seitenstart laden
+        pollControlStatus();
+        setInterval(pollControlStatus, 2000);
+    });
+
+    function updatePositionUI(x, y) {
+        document.getElementById('pos-x').innerText = x;
+        document.getElementById('pos-y').innerText = y;
+        document.getElementById('input-x').value = x;
+        document.getElementById('input-y').value = y;
+    }
+
+    function updateLimitsUI(minX, maxX, minY, maxY) {
+        lastLimits = {min_x: minX, max_x: maxX, min_y: minY, max_y: maxY};
+        const vars = {
+            min_x: Math.round(minX), max_x: Math.round(maxX),
+            min_y: Math.round(minY), max_y: Math.round(maxY)
+        };
+        document.getElementById('comfort-limits-info').innerText = t('jog.limits_short', vars);
+        document.getElementById('expert-limits-info').innerText = t('jog.limits_long', vars);
+    }
+
+    function setMode(mode) {
+        document.getElementById('view-comfort').classList.toggle('active', mode === 'comfort');
+        document.getElementById('view-expert').classList.toggle('active', mode === 'expert');
+        document.getElementById('btn-mode-comfort').classList.toggle('active', mode === 'comfort');
+        document.getElementById('btn-mode-expert').classList.toggle('active', mode === 'expert');
+    }
+
+    function setExpertTab(tabName, btn) {
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('tab-' + tabName).classList.add('active');
+        btn.classList.add('active');
+
+        if (tabName === 'params') {
+            loadParameters();
+        } else {
+            // Sicherheit: Verlässt man den Parameter-Tab, sperrt sich der Hardware-Bereich wieder
+            lockHardwareParams();
+        }
+    }
+
+    function selectTool(toolKey, btn) {
+        selectedToolKey = toolKey;
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        document.getElementById('active-tool-label').innerText = t('tools.' + toolKey);
+    }
+
+    function goWizardStep(stepNum) {
+        for (let i = 1; i <= 6; i++) {
+            const stepEl = document.getElementById('wiz-' + i);
+            const dot = document.getElementById('dot-' + i);
+            if (stepEl) stepEl.classList.toggle('active', i === stepNum);
+            if (dot) {
+                dot.classList.remove('done', 'current');
+                if (i < stepNum) dot.classList.add('done');
+                if (i === stepNum) dot.classList.add('current');
+            }
+        }
+        if (stepNum === 6) {
+            loadGcodeFiles();
+            if (selectedGcode) {
+                validateSelectedGcodeSilent();
+            }
+        }
+    }
+
+    async function confirmReady() {
+        await setHome();
+        goWizardStep(5);
+        setStatusKey('status.ready_tensioned');
+    }
+
+    // =====================================================================
+    // 4. GEOMETRIE & ARBEITSPLÄTZE
+    // =====================================================================
+    function renderWorkspaceDropdowns() {
+        ['c', 'e'].forEach(prefix => {
+            const sel = document.getElementById(prefix + '-workspace-select');
+            if (!sel) return;
+            const prevVal = sel.value;
+            sel.innerHTML = `<option value="">${t('geo.custom_option')}</option>`;
+            Object.keys(workspacesCache).forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.innerText = name;
+                sel.appendChild(opt);
+            });
+            sel.value = prevVal;
+        });
+    }
+
+    async function loadWorkspaces() {
+        try {
+            const res = await apiFetch('/api/workspaces');
+            const data = await res.json();
+            if (data.status === 'ok') {
+                workspacesCache = data.workspaces;
+                renderWorkspaceDropdowns();
+                const cur = data.current;
+                updateLimitsUI(cur.min_x, cur.max_x, cur.min_y, cur.max_y);
+            }
+        } catch (err) {}
+    }
+
+    function applyWorkspaceDropdown(prefix) {
+        const name = document.getElementById(prefix + '-workspace-select').value;
+        if (!name || !workspacesCache[name]) return;
+        const m = workspacesCache[name];
+        document.getElementById(prefix + '-bottom').value = m.side_bottom;
+        document.getElementById(prefix + '-right').value  = m.side_right;
+        document.getElementById(prefix + '-top').value    = m.side_top;
+        document.getElementById(prefix + '-left').value   = m.side_left;
+        document.getElementById(prefix + '-diag').value   = m.diag_1_3;
+        setStatusKey('status.profile_loaded', {name: name});
+    }
+
+    async function submitGeometry(prefix, goNextStep) {
+        const payload = {
+            side_bottom: document.getElementById(prefix + '-bottom').value,
+            side_right:  document.getElementById(prefix + '-right').value,
+            side_top:    document.getElementById(prefix + '-top').value,
+            side_left:   document.getElementById(prefix + '-left').value,
+            diag_1_3:    document.getElementById(prefix + '-diag').value,
+            save_name:   document.getElementById(prefix + '-savename').value
+        };
+        setStatusKey('status.calc_geo');
+        const res = await apiFetch('/api/set_geometry', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            const g = data.geometry;
+            updatePositionUI(g.start_x, g.start_y);
+            updateLimitsUI(g.min_x, g.max_x, g.min_y, g.max_y);
+            setServerStatus(data);
+            document.getElementById(prefix + '-savename').value = '';
+            await loadWorkspaces();
+            if (goNextStep) goWizardStep(3);
+        } else {
+            setServerStatus(data);
+            alert(formatServerMessage(data));
+        }
+    }
+
+    // =====================================================================
+    // 5. FAHR-, RIEMEN- & NOT-STOPP-BEFEHLE
+    // =====================================================================
+    function setStep(val, btn) {
+        stepSize = val;
+        document.querySelectorAll('.btn-step').forEach(b => {
+            b.classList.toggle('active', b.innerText.startsWith(val + ' '));
+        });
+    }
+
+    async function jog(dx, dy) {
+        setStatusKey('status.moving_rel', {dx: dx, dy: dy});
+        const res = await apiFetch('/api/move_xy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({dx: dx, dy: dy})
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            updatePositionUI(data.x, data.y);
+            setStatusKey('status.target_reached');
+        } else {
+            setServerStatus(data);
+        }
+    }
+
+    async function moveAbsolute() {
+        const tx = document.getElementById('input-x').value;
+        const ty = document.getElementById('input-y').value;
+        setStatusKey('status.moving_abs', {x: tx, y: ty});
+        const res = await apiFetch('/api/move_xy', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({target_x: tx, target_y: ty})
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            updatePositionUI(data.x, data.y);
+            setStatusKey('status.target_reached');
+        } else {
+            setServerStatus(data);
+        }
+    }
+
+    async function goHome() {
+        setStatusKey('status.going_home');
+        const res = await apiFetch('/api/go_home', {method: 'POST'});
+        const data = await res.json();
+        if (data.status === 'ok') {
+            updatePositionUI(data.x, data.y);
+        }
+        setServerStatus(data);
+    }
+
+    async function setHome() {
+        const res = await apiFetch('/api/set_home', {method: 'POST'});
+        const data = await res.json();
+        if (data.status === 'ok') {
+            updatePositionUI(data.x, data.y);
+        }
+        setServerStatus(data);
+    }
+
+    async function tension(motor, mm) {
+        setStatus(`M${motor}: ${mm} mm...`);
+        const res = await apiFetch('/api/tension_belt', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({motor: motor, mm: mm})
+        });
+        const data = await res.json();
+        setServerStatus(data);
+    }
+
+    async function startHoldBelt(action) {
+        if (isHolding) return;
+        isHolding = true;
+        setStatusKey(action === 'extend' ? 'status.belts_extending' : 'status.belts_tensioning');
+        try {
+            const res = await apiFetch('/api/comfort_belts', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({action: action})
+            });
+            const data = await res.json();
+            isHolding = false;
+            setServerStatus(data);
+        } catch (e) {
+            isHolding = false;
+        }
+    }
+
+    async function stopHoldBelt() {
+        if (!isHolding) return;
+        isHolding = false;
+        setStatusKey('status.stopped');
+        await apiFetch('/api/stop', {method: 'POST'});
+    }
+
+    async function emergencyStop() {
+        isHolding = false;
+        setStatusKey('status.estop');
+        await apiFetch('/api/stop', {method: 'POST'});
+    }
+
+    // =====================================================================
+    // 6. G-CODE UPLOAD, USB-STICK, FORMATPRÜFUNG & HINTERGRUND-AUFTRAG
+    // =====================================================================
+    let selectedGcode = null;
+
+    function renderFileListInto(listEl, data) {
+        if (!listEl) return;
+        listEl.innerHTML = '';
+
+        const addSection = (title, files) => {
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'font-size:0.75rem; color:var(--color-primary); font-weight:bold; margin-top:4px;';
+            hdr.innerText = title;
+            listEl.appendChild(hdr);
+
+            if (files.length === 0) {
+                const empty = document.createElement('div');
+                empty.style.cssText = 'font-size:0.78rem; color:var(--text-muted); padding:3px 6px;';
+                empty.innerText = t('job.no_files');
+                listEl.appendChild(empty);
+                return;
+            }
+
+            files.forEach(f => {
+                const row = document.createElement('div');
+                row.className = 'file-item';
+                row.dataset.source = f.source;
+                row.dataset.path = f.path;
+                if (selectedGcode && selectedGcode.source === f.source && selectedGcode.path === f.path) {
+                    row.classList.add('selected');
+                }
+
+                const info = document.createElement('div');
+                info.className = 'file-meta';
+                info.innerText = `${f.source === 'usb' ? '🔌' : '📄'} ${f.name} (${f.size_kb} KB)`;
+                info.onclick = () => selectGcodeFile(f);
+                row.appendChild(info);
+
+                if (f.source === 'local') {
+                    const delBtn = document.createElement('button');
+                    delBtn.innerText = '🗑️';
+                    delBtn.style.cssText = 'padding:3px 7px; font-size:0.75rem; background:#552233; color:#fff;';
+                    delBtn.onclick = (ev) => { ev.stopPropagation(); deleteLocalGcode(f.path); };
+                    row.appendChild(delBtn);
+                }
+                listEl.appendChild(row);
+            });
+        };
+
+        addSection(t('job.usb_section'), data.usb_files);
+        addSection(t('job.local_section'), data.local_files);
+    }
+
+    function setBothReports(html) {
+        ['gcode-report', 'c-gcode-report'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = html;
+        });
+    }
+
+    function setStartButtonsDisabled(disabled) {
+        ['btn-start-job', 'c-btn-start-job'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (btn) btn.disabled = disabled;
+        });
+    }
+
+    async function loadGcodeFiles() {
+        try {
+            const res = await apiFetch('/api/gcode/list');
+            const data = await res.json();
+            if (data.status !== 'ok') return;
+
+            lastFilesData = data;
+            renderFileListInto(document.getElementById('gcode-file-list'), data);
+            renderFileListInto(document.getElementById('c-gcode-file-list'), data);
+        } catch (e) {}
+    }
+
+    async function uploadGcodeFile() {
+        const input = document.getElementById('gcode-upload-input');
+        if (!input.files || input.files.length === 0) return;
+
+        const formData = new FormData();
+        formData.append('file', input.files[0]);
+
+        setStatusKey('status.uploading', {name: input.files[0].name});
+        const res = await apiFetch('/api/gcode/upload', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+        input.value = '';
+
+        if (data.status === 'ok') {
+            setServerStatus(data);
+            selectedGcode = {source: 'local', path: data.filename, name: data.filename};
+            document.getElementById('btn-revalidate').disabled = false;
+            await loadGcodeFiles();
+            renderValidationReport(data.filename, data.report);
+        } else {
+            setServerStatus(data);
+            alert(formatServerMessage(data));
+        }
+    }
+
+    async function deleteLocalGcode(filename) {
+        if (!confirm(t('job.confirm_delete', {name: filename}))) return;
+        const res = await apiFetch('/api/gcode/delete', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({path: filename})
+        });
+        const data = await res.json();
+        setServerStatus(data);
+        if (selectedGcode && selectedGcode.source === 'local' && selectedGcode.path === filename) {
+            selectedGcode = null;
+            lastReportCache = null;
+            setBothReports(`<span style="color:var(--text-muted);">${t('job.file_deleted')}</span>`);
+            document.getElementById('btn-revalidate').disabled = true;
+            setStartButtonsDisabled(true);
+        }
+        await loadGcodeFiles();
+    }
+
+    function selectGcodeFile(fileObj) {
+        selectedGcode = fileObj;
+        document.querySelectorAll('.file-item').forEach(el => {
+            const match = (el.dataset.source === fileObj.source && el.dataset.path === fileObj.path);
+            el.classList.toggle('selected', match);
+        });
+        document.getElementById('btn-revalidate').disabled = false;
+        validateSelectedGcode();
+    }
+
+    async function validateSelectedGcode() {
+        if (!selectedGcode) return;
+        setStatusKey('status.checking_file', {name: selectedGcode.name});
+        setBothReports(t('job.checking'));
+
+        const res = await apiFetch('/api/gcode/validate', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({source: selectedGcode.source, path: selectedGcode.path})
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            renderValidationReport(selectedGcode.name, data.report);
+            setStatusKey(data.report.valid ? 'status.check_passed' : 'status.check_failed');
+        } else {
+            lastReportCache = null;
+            setBothReports(`<div class="rep-err">❌ ${formatServerMessage(data)}</div>`);
+            setStartButtonsDisabled(true);
+        }
+    }
+
+    function renderValidationReport(filename, report) {
+        lastReportCache = {filename: filename, report: report};
+        let html = `<div><b>${t('job.report_file')}</b> ${filename}</div>`;
+
+        if (report.valid) {
+            const s = report.stats;
+            const fitIcon = s.fits_in_limits ? t('job.report_fits') : t('job.report_exceeds');
+            html += `<div class="rep-ok" style="margin:6px 0;">${t('job.report_valid')} (${fitIcon})</div>`;
+            html += `<div>• ${t('job.report_lines')} <b>${s.total_lines}</b> | ${t('job.report_moves')} <b>${s.move_count}</b></div>`;
+            html += `<div>• ${t('job.report_size')} <b>${s.width_mm} × ${s.height_mm} mm</b></div>`;
+            html += `<div>• ${t('job.report_dist')} <b>${s.total_distance_mm} mm</b></div>`;
+            setStartButtonsDisabled(!s.fits_in_limits);
+        } else {
+            html += `<div class="rep-err" style="margin:6px 0; font-weight:bold;">${t('job.report_invalid')}</div>`;
+            report.errors.forEach(e => {
+                html += `<div class="rep-err">• ${e}</div>`;
+            });
+            setStartButtonsDisabled(true);
+        }
+
+        if (report.warnings && report.warnings.length > 0) {
+            html += `<div style="margin-top:6px;"><b>${t('job.report_warnings')}</b></div>`;
+            report.warnings.forEach(w => {
+                html += `<div class="rep-warn">• ${w}</div>`;
+            });
+        }
+        setBothReports(html);
+    }
+
+    // === AUFTRAG STARTEN, PAUSIEREN, ABBRECHEN & WAKE-LOCK ===
+    let wakeLockSentinel = null;
+    let lastJobStatus = 'idle';
+
+    async function requestWakeLock() {
+        try {
+            if ('wakeLock' in navigator && !wakeLockSentinel) {
+                wakeLockSentinel = await navigator.wakeLock.request('screen');
+                wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+            }
+        } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+        if (wakeLockSentinel) {
+            wakeLockSentinel.release().catch(() => {});
+            wakeLockSentinel = null;
+        }
+    }
+
+    async function startSelectedGcode() {
+        if (!selectedGcode) return;
+        const curX = document.getElementById('pos-x').innerText;
+        const curY = document.getElementById('pos-y').innerText;
+        const ok = confirm(t('job.confirm_start', {name: selectedGcode.name, x: curX, y: curY}));
+        if (!ok) return;
+
+        setStatusKey('status.starting_job', {name: selectedGcode.name});
+        const res = await apiFetch('/api/gcode/start', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                source: selectedGcode.source,
+                path: selectedGcode.path,
+                name: selectedGcode.name
+            })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            setServerStatus(data);
+            requestWakeLock();
+            if (data.job) updateJobUI(data.job);
+        } else {
+            setServerStatus(data);
+            alert(formatServerMessage(data));
+        }
+    }
+
+    async function togglePauseJob() {
+        const res = await apiFetch('/api/gcode/pause', {method: 'POST'});
+        const data = await res.json();
+        setServerStatus(data);
+        if (data.job) updateJobUI(data.job);
+    }
+
+    async function cancelJob() {
+        if (!confirm(t('job.confirm_cancel'))) return;
+        const res = await apiFetch('/api/gcode/cancel', {method: 'POST'});
+        const data = await res.json();
+        setServerStatus(data);
+        releaseWakeLock();
+        if (data.job) updateJobUI(data.job);
+    }
+
+    function updateJobUI(job) {
+        const isActive = (job.status === 'running' || job.status === 'paused');
+        const jobMsg = formatServerMessage(job);
+
+        ['', 'c-'].forEach(prefix => {
+            const panel = document.getElementById(prefix + 'job-progress-panel');
+            const reportBox = document.getElementById(prefix + 'gcode-report');
+            const pauseBtn = document.getElementById(prefix + 'btn-job-pause');
+            const cancelBtn = document.getElementById(prefix + 'btn-job-cancel');
+            if (!panel || !reportBox) return;
+
+            panel.classList.toggle('visible', isActive);
+            reportBox.style.display = isActive ? 'none' : 'block';
+
+            if (isActive) {
+                document.getElementById(prefix + 'job-title').innerText = '⚙️ ' + job.filename;
+                document.getElementById(prefix + 'job-percent').innerText = `${job.percent} %`;
+                document.getElementById(prefix + 'job-progress-fill').style.width = `${job.percent}%`;
+                document.getElementById(prefix + 'job-msg').innerText = jobMsg;
+
+                if (pauseBtn) {
+                    pauseBtn.style.display = 'inline-block';
+                    pauseBtn.innerText = (job.status === 'paused') ? t('job.btn_resume') : t('job.btn_pause');
+                    pauseBtn.className = (job.status === 'paused') ? 'btn-success' : 'btn-warn';
+                }
+                if (cancelBtn) cancelBtn.style.display = 'inline-block';
+            }
+        });
+
+        const backBtn = document.getElementById('c-btn-back-pos');
+        if (backBtn) backBtn.disabled = isActive;
+
+        if (isActive) {
+            setStartButtonsDisabled(true);
+            setStatus(`(${job.percent}%) ${jobMsg}`);
+        } else if (lastJobStatus === 'running' || lastJobStatus === 'paused') {
+            releaseWakeLock();
+            setServerStatus(job);
+            if (selectedGcode) {
+                validateSelectedGcodeSilent();
+            }
+        }
+        lastJobStatus = job.status;
+    }
+
+    async function validateSelectedGcodeSilent() {
+        if (!selectedGcode) return;
+        try {
+            const res = await apiFetch('/api/gcode/validate', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({source: selectedGcode.source, path: selectedGcode.path})
+            });
+            const data = await res.json();
+            if (data.status === 'ok') {
+                renderValidationReport(selectedGcode.name, data.report);
+            }
+        } catch (e) {}
+    }
+
+    // =====================================================================
+    // 7. GUI-OPTIONEN: FARBSCHEMA & EINSTELLUNGS-POPUP
+    // =====================================================================
+    let modalInitialTheme = 'dark';
+    let modalInitialLang = 'de';
+    
+    function applyTheme(themeName) {
+        if (!themeName || themeName === 'dark') {
+            document.documentElement.removeAttribute('data-theme');
+            themeName = 'dark';
+        } else {
+            document.documentElement.setAttribute('data-theme', themeName);
+        }
+        localStorage.setItem('planacord_theme', themeName);
+
+        document.querySelectorAll('.theme-card').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.themeOpt === themeName);
+        });
+    }    
+
+    function openGuiModal() {
+        modalInitialTheme = localStorage.getItem('planacord_theme') || 'dark';
+        modalInitialLang = currentLang;
+        document.getElementById('gui-modal').classList.add('open');
+    }
+
+    function confirmGuiModal() {
+        document.getElementById('gui-modal').classList.remove('open');
+    }
+
+    async function cancelGuiModal() {
+        document.getElementById('gui-modal').classList.remove('open');
+        applyTheme(modalInitialTheme);
+        if (currentLang !== modalInitialLang) {
+            await setLanguage(modalInitialLang);
+        }
+    }
+
+    applyTheme(localStorage.getItem('planacord_theme') || 'dark');
+
+    function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    }
+
+// =====================================================================
+    // 8. GESCHÜTZTES PARAMETER-MENÜ (Offene & Hardware-Parameter)
+    // =====================================================================
+    // Speicher für die zuletzt vom Raspberry Pi geladenen Parameter-Daten
+    let lastSettingsCache = null;
+
+    // Merkt sich das eingegebene Hardware-Passwort NUR im Arbeitsspeicher (RAM)
+    // solange der geschützte Bereich entsperrt ist. Es wird NIEMALS im Browser gespeichert!
+    let hwUnlockedPassword = null;
+
+    // Liste aller Feldnamen im offenen Bereich (muss exakt zu OPEN_SCHEMA in settings_manager.py passen)
+    const OPEN_PARAM_KEYS = [
+        'MAX_SPEED_STEPS_PER_SEC',
+        'MIN_SPEED_STEPS_PER_SEC',
+        'RAMP_DISTANCE_MM',
+        'INTERPOLATION_STEP_MM',
+        'SAFE_BORDER_MM',
+        'BELT_EXTRA_FEED_MM',
+        'BELT_MAX_TENSION_EXTRA_MM',
+        'CONTROL_TIMEOUT_SEC',
+        'UPDATE_REMINDER_DAYS'
+    ];
+
+    // Liste aller Feldnamen im geschützten Bereich (muss exakt zu PROTECTED_SCHEMA passen)
+    const PROTECTED_PARAM_KEYS = [
+        'MOTOR_FULL_STEPS',
+        'MICROSTEPS',
+        'BELT_PITCH_MM',
+        'PULLEY_TEETH',
+        'SLED_WIDTH_X',
+        'SLED_LENGTH_Y',
+        'DIR_M1',
+        'DIR_M2',
+        'DIR_M3',
+        'DIR_M4',
+        'PRELOAD_SEGMENTS'
+    ];
+
+    // Lädt alle aktuellen Parameter vom Raspberry Pi (GET /api/settings)
+    // und füllt damit alle Eingabefelder auf der Seite.
+    async function loadParameters() {
+        try {
+            const res = await apiFetch('/api/settings');
+            const data = await res.json();
+            if (data.status === 'ok' && data.settings) {
+                applySettingsToForm(data.settings);
+            }
+        } catch (e) {}
+    }
+
+    // Überträgt die vom Server empfangenen Daten in die Eingabefelder,
+    // aktualisiert die grüne Berechnungs-Zeile und auch das Arbeitsfeld im Jogging-Tab.
+    function applySettingsToForm(settings) {
+        lastSettingsCache = settings;
+
+        // 1. Offene Betriebs-Parameter in die Felder links schreiben
+        OPEN_PARAM_KEYS.forEach(key => {
+            const el = document.getElementById('p-' + key);
+            if (el && settings.open && settings.open[key] !== undefined) {
+                el.value = settings.open[key];
+            }
+        });
+
+        // 2. Geschützte Hardware-Parameter in die Felder rechts schreiben
+        PROTECTED_PARAM_KEYS.forEach(key => {
+            const el = document.getElementById('p-' + key);
+            if (el && settings.protected && settings.protected[key] !== undefined) {
+                el.value = settings.protected[key];
+            }
+        });
+
+        // 3. Hinweis anzeigen, falls noch das Standard-Passwort ("1234") aktiv ist
+        const defaultHint = document.getElementById('hw-default-pw-hint');
+        if (defaultHint) {
+            defaultHint.style.display = settings.has_custom_password ? 'none' : 'block';
+        }
+
+        // 4. Abgeleitete Rechenwerte (Schritte/mm, Umfang, Grenzen) anzeigen
+        if (settings.derived) {
+            renderDerivedParamsInfo(settings.derived);
+            // Auch die Arbeitsbereichs-Anzeigen im Komfort- & Steuerkreuz-Tab sofort mitaktualisieren!
+            updateLimitsUI(
+                settings.derived.MIN_X, settings.derived.MAX_X,
+                settings.derived.MIN_Y, settings.derived.MAX_Y
+            );
+        }
+    }
+
+    // Formatiert die grüne Kontrollzeile im Hardware-Bereich in der aktuell gewählten Sprache
+    function renderDerivedParamsInfo(d) {
+        const bar = document.getElementById('hw-derived-bar');
+        if (!bar || !d) return;
+        bar.innerText = t('params.derived_info', {
+            steps_mm: d.STEPS_PER_MM,
+            circ: d.PULLEY_CIRCUMFERENCE_MM,
+            min_x: Math.round(d.MIN_X),
+            max_x: Math.round(d.MAX_X),
+            min_y: Math.round(d.MIN_Y),
+            max_y: Math.round(d.MAX_Y)
+        });
+    }
+
+    // Hilfsfunktion: Liest alle Eingabefelder einer Liste (OPEN oder PROTECTED) in ein Objekt aus
+    function collectParamValues(keyList) {
+        const values = {};
+        keyList.forEach(key => {
+            const el = document.getElementById('p-' + key);
+            if (el) values[key] = el.value;
+        });
+        return values;
+    }
+
+    // --- OFFENER BEREICH: Speichern (ohne Passwort) ---
+    async function saveOpenParams() {
+        const values = collectParamValues(OPEN_PARAM_KEYS);
+        const res = await apiFetch('/api/settings/open', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({values: values})
+        });
+        const data = await res.json();
+        setServerStatus(data);
+
+        if (data.status === 'ok' && data.settings) {
+            applySettingsToForm(data.settings);
+        } else {
+            alert(formatServerMessage(data));
+        }
+    }
+
+    // --- OFFENER BEREICH: Endgültig auf Werkseinstellung zurücksetzen ---
+    async function resetOpenParams() {
+        // Ausdrückliche Sicherheitsabfrage (da der Vorgang nicht rückgängig gemacht werden kann!)
+        if (!confirm(t('params.confirm_reset_open'))) return;
+
+        const res = await apiFetch('/api/settings/open/reset', {method: 'POST'});
+        const data = await res.json();
+        setServerStatus(data);
+
+        if (data.status === 'ok' && data.settings) {
+            applySettingsToForm(data.settings);
+        } else {
+            alert(formatServerMessage(data));
+        }
+    }
+
+    // --- GESCHÜTZTER BEREICH: Per Passwort entsperren ---
+    async function unlockHardwareParams() {
+        const input = document.getElementById('hw-unlock-input');
+        const pw = input ? input.value : '';
+        if (!pw) return;
+
+        // Passwort zur Prüfung an den Raspberry Pi schicken
+        const res = await apiFetch('/api/settings/unlock', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({password: pw})
+        });
+        const data = await res.json();
+        setServerStatus(data);
+
+        if (data.status === 'ok') {
+            // Passwort war korrekt -> im RAM merken und Eingabefeld leeren
+            hwUnlockedPassword = pw;
+            input.value = '';
+            setHardwareLockState(true);
+        } else {
+            // Falsches Passwort -> Meldung anzeigen & Feld leeren
+            alert(formatServerMessage(data));
+            input.value = '';
+            input.focus();
+        }
+    }
+
+    // --- GESCHÜTZTER BEREICH: Sofort wieder sperren ---
+    function lockHardwareParams() {
+        hwUnlockedPassword = null;
+        // Auch die Felder für Passwort-Änderung sicherheitshalber leeren
+        const pw1 = document.getElementById('hw-new-pw1');
+        const pw2 = document.getElementById('hw-new-pw2');
+        if (pw1) pw1.value = '';
+        if (pw2) pw2.value = '';
+        setHardwareLockState(false);
+    }
+
+    // Schaltet die Optik und die Sperre (disabled) aller Hardware-Eingabefelder um
+    function setHardwareLockState(isUnlocked) {
+        const lockBar = document.getElementById('hw-lock-bar');
+        const lockedControls = document.getElementById('hw-locked-controls');
+        const unlockedControls = document.getElementById('hw-unlocked-controls');
+        const fieldsWrapper = document.getElementById('hw-fields-wrapper');
+        const pwChangeBox = document.getElementById('pw-change-box');
+        const btnSaveHw = document.getElementById('btn-save-hw');
+        const btnResetHw = document.getElementById('btn-reset-hw');
+
+        if (lockBar) lockBar.classList.toggle('unlocked', isUnlocked);
+        if (lockedControls) lockedControls.style.display = isUnlocked ? 'none' : 'flex';
+        if (unlockedControls) unlockedControls.style.display = isUnlocked ? 'flex' : 'none';
+        if (fieldsWrapper) fieldsWrapper.classList.toggle('hw-fields-locked', !isUnlocked);
+        if (pwChangeBox) pwChangeBox.classList.toggle('visible', isUnlocked);
+
+        // Alle Hardware-Eingabefelder und -Dropdowns freigeben oder sperren
+        document.querySelectorAll('.hw-input').forEach(el => {
+            el.disabled = !isUnlocked;
+        });
+        if (btnSaveHw) btnSaveHw.disabled = !isUnlocked;
+        if (btnResetHw) btnResetHw.disabled = !isUnlocked;
+    }
+
+    // --- GESCHÜTZTER BEREICH: Speichern (Passwort + Doppelbestätigung!) ---
+    async function saveHardwareParams() {
+        if (!hwUnlockedPassword) return;
+
+        // Doppelbestätigung vor dem Schreiben kritischer Hardware-Daten
+        if (!confirm(t('params.confirm_save_hw'))) return;
+
+        const values = collectParamValues(PROTECTED_PARAM_KEYS);
+        const res = await apiFetch('/api/settings/protected', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                password: hwUnlockedPassword,
+                values: values
+            })
+        });
+        const data = await res.json();
+        setServerStatus(data);
+
+        if (data.status === 'ok' && data.settings) {
+            applySettingsToForm(data.settings);
+        } else {
+            alert(formatServerMessage(data));
+        }
+    }
+
+    // --- GESCHÜTZTER BEREICH: Endgültig auf Werkseinstellung zurücksetzen ---
+    async function resetHardwareParams() {
+        if (!hwUnlockedPassword) return;
+
+        // Ausdrückliche Sicherheitsabfrage (betrifft NUR die Hardware-Werte, nicht das Passwort!)
+        if (!confirm(t('params.confirm_reset_hw'))) return;
+
+        const res = await apiFetch('/api/settings/protected/reset', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({password: hwUnlockedPassword})
+        });
+        const data = await res.json();
+        setServerStatus(data);
+
+        if (data.status === 'ok' && data.settings) {
+            applySettingsToForm(data.settings);
+        } else {
+            alert(formatServerMessage(data));
+        }
+    }
+
+    // --- GESCHÜTZTER BEREICH: Hardware-Passwort dauerhaft ändern ---
+    async function changeHardwarePassword() {
+        if (!hwUnlockedPassword) return;
+
+        const pw1El = document.getElementById('hw-new-pw1');
+        const pw2El = document.getElementById('hw-new-pw2');
+        const newPw1 = (pw1El ? pw1El.value : '').trim();
+        const newPw2 = (pw2El ? pw2El.value : '').trim();
+
+        // Vorab im Browser prüfen: mindestens 4 Zeichen und beide Eingaben identisch?
+        if (newPw1.length < 4) {
+            alert(t('params.pw_too_short'));
+            return;
+        }
+        if (newPw1 !== newPw2) {
+            alert(t('params.pw_mismatch'));
+            return;
+        }
+
+        const res = await apiFetch('/api/settings/password', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                old_password: hwUnlockedPassword,
+                new_password: newPw1
+            })
+        });
+        const data = await res.json();
+        setServerStatus(data);
+
+        if (data.status === 'ok') {
+            // Neues Passwort für diese laufende Sitzung übernehmen & Eingabefelder leeren
+            hwUnlockedPassword = newPw1;
+            pw1El.value = '';
+            pw2El.value = '';
+            // Hinweis auf Standard-Passwort (1234) sofort ausblenden
+            const defaultHint = document.getElementById('hw-default-pw-hint');
+            if (defaultHint) defaultHint.style.display = 'none';
+            alert(formatServerMessage(data));
+        } else {
+            alert(formatServerMessage(data));
+        }
+    }
+
+</script>
+</body>
+</html>
