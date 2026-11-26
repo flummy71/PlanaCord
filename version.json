@@ -1,6 +1,6 @@
 {
-  "pi_version": "1.0.0",
+  "pi_version": "1.1.0",
   "arduino_version": "1.0.0",
   "release_date": "2026-11-25",
-  "notes": "Erster gespeicherter Grundstand: Kernsteuerung, Web-UI, Mehrsprachigkeit, Parameter-Menü und Autostart."
+  "notes": "Update-System, Arduino-CLI-Flash und 30-Tage-Timer hinzugefügt."
 }

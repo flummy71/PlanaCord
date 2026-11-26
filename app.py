@@ -10,6 +10,7 @@ import plana_control as pc
 import geometry as geo
 import gcode_manager as gm
 import settings_manager as sm  # NEU: Verwaltet offene & passwortgeschützte Parameter
+import update_manager as um  # NEU: Prüft & installiert System-, PlanaCord- und Arduino-Updates
 
 # Direkt beim Programmstart eventuell gespeicherte Werte aus 'user_settings.json' laden
 # und in config.py aktivieren (falls die Datei noch nicht existiert, bleiben die Werkswerte aktiv)
@@ -947,6 +948,325 @@ def api_change_hardware_password():
         })
     except ValueError as e:
         return jsonify({"status": "error", "message": str(e)}), 400
+
+# =====================================================================
+# UPDATE- & WARTUNGS-SYSTEM (System, PlanaCord-GitHub & Arduino-Flash)
+# =====================================================================
+# Alle zeitaufwendigen Vorgänge (Prüfen, apt-Upgrade, git pull, Arduino-Flash)
+# laufen in einem eigenen Hintergrund-Thread, damit der Webserver jederzeit
+# ansprechbar bleibt und Handy/Laptop den Live-Status abfragen können.
+#
+# Endpunkte im Überblick:
+#   - GET  /api/updates/status            -> Aktuelle Versionen, 30-Tage-Timer & Task-Status
+#   - POST /api/updates/check             -> Online-Prüfung aller 3 Bereiche starten (nur lesen!)
+#   - POST /api/updates/install/system    -> Raspberry Pi System-Updates installieren (apt)
+#   - POST /api/updates/install/planacord -> PlanaCord-Code von GitHub laden (git pull)
+#   - POST /api/updates/install/arduino   -> USB trennen, Arduino kompilieren & flashen, neu verbinden
+#   - POST /api/updates/restart_service   -> PlanaCord-Webserver sauber neu starten
+#   - POST /api/updates/reboot            -> Gesamten Raspberry Pi neu starten
+# =====================================================================
+
+update_lock = threading.Lock()
+update_state = {
+    "busy": False,          # True, solange gerade eine Prüfung oder Installation läuft
+    "action": None,         # Welche Aktion läuft gerade? ("check", "system", "planacord", "arduino")
+    "status": "idle",       # "idle" (bereit), "running" (läuft), "ok" (fertig), "error" (Fehler)
+    "message": "",          # Lesbare Statusmeldung auf Deutsch (Fallback)
+    "msg_key": None,        # Sprachschlüssel für automatische Übersetzung im Browser
+    "msg_vars": {},         # Optionale Platzhalter für den Sprachschlüssel
+    "result": None          # Detail-Ergebnis der letzten Aktion (z.B. Anzahl Pakete, Versionen)
+}
+
+
+def _set_update_state(busy, action, status, message, msg_key=None, msg_vars=None, result=None):
+    """Aktualisiert den gemeinsamen Update-Status sicher unter Thread-Sperre."""
+    with update_lock:
+        update_state["busy"] = busy
+        update_state["action"] = action
+        update_state["status"] = status
+        update_state["message"] = message
+        update_state["msg_key"] = msg_key
+        update_state["msg_vars"] = msg_vars or {}
+        if result is not None:
+            update_state["result"] = result
+
+
+def _is_update_busy():
+    """Gibt True zurück, falls aktuell bereits eine Update-Prüfung oder Installation läuft."""
+    with update_lock:
+        return update_state["busy"]
+
+
+def _check_update_allowed(require_standstill=True):
+    """
+    Zentrale Sicherheitsprüfung für alle Update- und Wartungsbefehle:
+      1. Besitzt dieses Gerät den Staffelstab?
+      2. Läuft bereits ein anderer Update-Vorgang?
+      3. Bei Installationen / Neustarts (require_standstill=True):
+         Läuft gerade ein G-Code-Auftrag oder bewegen sich die Motoren?
+    """
+    err = require_control()
+    if err:
+        return err
+
+    if _is_update_busy():
+        return jsonify({
+            "status": "error",
+            "message": "Es läuft bereits ein Update-Vorgang! Bitte kurz warten.",
+            "msg_key": "srv.upd_busy"
+        }), 409
+
+    if require_standstill:
+        if _is_job_busy():
+            return jsonify({
+                "status": "error",
+                "message": "Gesperrt: Es läuft gerade ein G-Code-Auftrag!",
+                "msg_key": "srv.job_busy"
+            }), 409
+
+        if serial_lock.locked():
+            return jsonify({
+                "status": "error",
+                "message": "Maschine bewegt sich gerade! Update erst im Stillstand möglich.",
+                "msg_key": "srv.machine_moving"
+            }), 409
+
+    return None
+
+
+@app.route('/api/updates/status', methods=['GET'])
+def api_updates_status():
+    """
+    Schnelle Statusabfrage (funktioniert auch komplett offline und ohne Staffelstab):
+    Liefert lokale Versionen, den 30-Tage-Timer (inkl. fälligem Hinweis) sowie den
+    aktuellen Fortschritt eines laufenden Update-Vorgangs.
+    """
+    with update_lock:
+        task_copy = dict(update_state)
+    return jsonify({
+        "status": "ok",
+        "overview": um.get_update_overview(),
+        "task": task_copy
+    })
+
+
+@app.route('/api/updates/check', methods=['POST'])
+def api_updates_check():
+    """
+    Startet im Hintergrund eine reine Lese-Prüfung aller 3 Update-Bereiche
+    (Raspberry-Pi-System, PlanaCord-GitHub und Arduino-Firmware).
+    Verändert weder Dateien noch den Arduino!
+    """
+    # Für die reine Prüfung muss kein absoluter Stillstand herrschen, aber Staffelstab ist Pflicht
+    err = _check_update_allowed(require_standstill=False)
+    if err:
+        return err
+
+    _set_update_state(
+        True, "check", "running",
+        "Suche nach Updates (System, PlanaCord, Arduino)...",
+        "srv.upd_checking"
+    )
+
+    def _worker():
+        try:
+            res = um.check_all_updates()
+            if not res.get("online"):
+                _set_update_state(
+                    False, "check", "error",
+                    res.get("error", "Kein Internetzugang erkannt."),
+                    "srv.upd_offline",
+                    result=res
+                )
+            else:
+                _set_update_state(
+                    False, "check", "ok",
+                    "Update-Prüfung abgeschlossen!",
+                    "srv.upd_check_done",
+                    result=res
+                )
+        except Exception as e:
+            _set_update_state(False, "check", "error", f"Prüffehler: {e}")
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return jsonify({
+        "status": "ok",
+        "message": "Suche nach Updates gestartet...",
+        "msg_key": "srv.upd_checking"
+    })
+
+
+@app.route('/api/updates/install/system', methods=['POST'])
+def api_updates_install_system():
+    """Installiert Raspberry-Pi-Systemupdates über 'apt-get upgrade' (nur im Stillstand!)."""
+    err = _check_update_allowed(require_standstill=True)
+    if err:
+        return err
+
+    _set_update_state(
+        True, "system", "running",
+        "Installiere Raspberry Pi System-Updates (kann einige Minuten dauern)...",
+        "srv.upd_sys_running"
+    )
+
+    def _worker():
+        try:
+            res = um.install_system_updates()
+            if res.get("ok"):
+                # Nach dem System-Update direkt noch einmal die Paketanzahl frisch prüfen
+                try:
+                    um.check_all_updates()
+                except Exception:
+                    pass
+                key = "srv.upd_sys_done_reboot" if res.get("reboot_required") else "srv.upd_sys_done"
+                _set_update_state(False, "system", "ok", res["message"], key, result=res)
+            else:
+                _set_update_state(False, "system", "error", res["message"], result=res)
+        except Exception as e:
+            _set_update_state(False, "system", "error", f"System-Update Fehler: {e}")
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return jsonify({
+        "status": "ok",
+        "message": "System-Update gestartet...",
+        "msg_key": "srv.upd_sys_running"
+    })
+
+
+@app.route('/api/updates/install/planacord', methods=['POST'])
+def api_updates_install_planacord():
+    """Lädt die neueste PlanaCord-Software von GitHub (persönliche Daten bleiben geschützt)."""
+    err = _check_update_allowed(require_standstill=True)
+    if err:
+        return err
+
+    _set_update_state(
+        True, "planacord", "running",
+        "Lade neue PlanaCord-Version von GitHub...",
+        "srv.upd_pi_running"
+    )
+
+    def _worker():
+        try:
+            res = um.install_planacord_update()
+            if res.get("ok"):
+                # Nach dem Herunterladen direkt neuen Status abgleichen
+                try:
+                    um.check_all_updates()
+                except Exception:
+                    pass
+                _set_update_state(
+                    False, "planacord", "ok",
+                    res["message"],
+                    "srv.upd_pi_done",
+                    {"ver": res.get("new_pi_version", "")},
+                    result=res
+                )
+            else:
+                _set_update_state(False, "planacord", "error", res["message"], result=res)
+        except Exception as e:
+            _set_update_state(False, "planacord", "error", f"PlanaCord-Update Fehler: {e}")
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return jsonify({
+        "status": "ok",
+        "message": "PlanaCord-Update gestartet...",
+        "msg_key": "srv.upd_pi_running"
+    })
+
+
+@app.route('/api/updates/install/arduino', methods=['POST'])
+def api_updates_install_arduino():
+    """
+    Kompiliert und flasht die Arduino-Firmware über USB (arduino-cli).
+    WICHTIGE SICHERHEITS-KETTE:
+      1. Nur im absoluten Stillstand erlaubt (kein Auftrag, keine Bewegung).
+      2. serial_lock wird gehalten -> kein anderes Gerät kann währenddessen Fahrbefehle senden.
+      3. Die serielle Verbindung 'ser' wird sauber geschlossen, damit der USB-Port frei ist.
+      4. arduino-cli kompiliert & flasht den Mega 2560.
+      5. Im 'finally'-Block wird init_serial() IMMER wieder aufgerufen, damit der Arduino
+         nach dem Flashen (und selbst im Fehlerfall!) sofort wieder erreichbar ist.
+    """
+    err = _check_update_allowed(require_standstill=True)
+    if err:
+        return err
+
+    _set_update_state(
+        True, "arduino", "running",
+        "Kompiliere & flashe Arduino Mega 2560 (USB wird kurz getrennt)...",
+        "srv.upd_ard_running"
+    )
+
+    def _worker():
+        global ser
+        try:
+            # Exklusive Sperre auf den USB-Anschluss holen
+            with serial_lock:
+                try:
+                    # Schritt 1: Serielle Verbindung trennen, damit arduino-cli Zugriff auf /dev/ttyACM0 hat
+                    if ser is not None and ser.is_open:
+                        print("[Update] Schließe serielle Verbindung für Arduino-Flash...")
+                        ser.close()
+                    ser = None
+                    time.sleep(0.5)  # Kurz warten, bis Linux den USB-Port freigegeben hat
+
+                    # Schritt 2: Kompilieren und über USB auf den Mega 2560 schreiben
+                    res = um.flash_arduino_firmware(config.SERIAL_PORT)
+                finally:
+                    # Schritt 3: Verbindung zum Arduino in JEDEM Fall wieder aufbauen!
+                    time.sleep(1.0)
+                    print("[Update] Verbinde wieder mit dem Arduino Mega 2560...")
+                    init_serial()
+
+            if res.get("ok"):
+                _set_update_state(
+                    False, "arduino", "ok",
+                    res["message"],
+                    "srv.upd_ard_done",
+                    {"ver": res.get("flashed_version", "")},
+                    result=res
+                )
+            else:
+                _set_update_state(False, "arduino", "error", res["message"], result=res)
+        except Exception as e:
+            _set_update_state(False, "arduino", "error", f"Arduino-Flash Fehler: {e}")
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return jsonify({
+        "status": "ok",
+        "message": "Arduino-Firmware-Update gestartet...",
+        "msg_key": "srv.upd_ard_running"
+    })
+
+
+@app.route('/api/updates/restart_service', methods=['POST'])
+def api_updates_restart_service():
+    """Startet den PlanaCord-Hintergrunddienst nach einem Software-Update neu."""
+    err = _check_update_allowed(require_standstill=True)
+    if err:
+        return err
+
+    um.schedule_service_restart(delay_sec=1.5)
+    return jsonify({
+        "status": "ok",
+        "message": "PlanaCord-Dienst wird in 2 Sekunden neu gestartet...",
+        "msg_key": "srv.upd_restarting"
+    })
+
+
+@app.route('/api/updates/reboot', methods=['POST'])
+def api_updates_reboot():
+    """Startet den gesamten Raspberry Pi (z.B. nach einem Kernel-/System-Update) neu."""
+    err = _check_update_allowed(require_standstill=True)
+    if err:
+        return err
+
+    um.schedule_pi_reboot(delay_sec=2.0)
+    return jsonify({
+        "status": "ok",
+        "message": "Raspberry Pi startet jetzt neu (ca. 45 Sekunden warten)...",
+        "msg_key": "srv.upd_rebooting"
+    })
 
 if __name__ == '__main__':
     init_serial()

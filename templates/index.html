@@ -720,6 +720,193 @@
             display: flex;
         }
 
+/* === UPDATE- & WARTUNGS-FENSTER === */
+        /* Kleiner gelber Hinweis-Punkt oben rechts am Update-Button in der Kopfzeile */
+        .btn-icon-badge {
+            position: relative;
+            overflow: visible !important;   /* Wichtig: damit der gelbe Punkt nicht am Button-Rand abgeschnitten wird */
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .upd-badge-dot {
+            display: none;
+            position: absolute;
+            top: -3px;
+            right: -3px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--color-warn);
+            border: 2px solid var(--bg-card);
+            box-shadow: 0 0 6px var(--color-warn);
+            pointer-events: none;           /* Klicks gehen sauber an den Button darunter */
+            z-index: 5;
+        }
+        .upd-badge-dot.visible {
+            display: block;
+        }
+
+        /* Das Update-Popup darf bei kleineren Bildschirmen in sich sauber scrollen */
+        .modal-box.modal-wide {
+            max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .upd-info-bar {
+            background: var(--bg-inset);
+            border: 1px solid var(--border-main);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            text-align: center;
+        }
+        .upd-info-bar.due {
+            border-color: var(--color-warn);
+            color: var(--color-warn);
+            font-weight: bold;
+        }
+        .upd-task-banner {
+            display: none;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.82rem;
+            font-weight: bold;
+            text-align: center;
+            background: var(--bg-inset);
+            border: 1px solid var(--color-primary);
+            color: var(--color-primary);
+        }
+        .upd-task-banner.visible { display: block; }
+        .upd-task-banner.ok {
+            border-color: var(--color-success);
+            color: var(--color-pos);
+        }
+        .upd-task-banner.error {
+            border-color: var(--color-err);
+            color: var(--color-err);
+        }
+
+/* Lade-Mauszeiger (Zeiger + Ladekringel / Sanduhr) am Laptop, solange Updates laufen */
+        body.upd-working, body.upd-working * {
+            cursor: progress !important;
+        }
+
+        /* Zeile innerhalb des Status-Banners: Ladekringel + Text + laufende Sekundenuhr */
+        .upd-task-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* Moderner, sich drehender Ladekringel (sichtbares Zeichen, dass nichts hängt) */
+        .upd-spinner {
+            display: none;
+            width: 15px;
+            height: 15px;
+            border: 2.5px solid var(--border-main);
+            border-top-color: var(--color-primary);
+            border-radius: 50%;
+            flex-shrink: 0;
+            animation: upd-spin 0.8s linear infinite;
+        }
+        .upd-spinner.visible {
+            display: inline-block;
+        }
+        @keyframes upd-spin {
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(360deg); }
+        }
+
+        /* Laufende Sekundenzahl rechts neben dem Text (z.B. "(12 s)") */
+        .upd-timer {
+            font-variant-numeric: tabular-nums; /* Zahlen wackeln beim Hochzählen nicht hin und her */
+            opacity: 0.85;
+            font-size: 0.78rem;
+        }
+
+        /* Schmaler, kontinuierlich laufender Fortschrittsbalken am unteren Rand des Banners */
+        .upd-indeterminate-track {
+            display: none;
+            width: 100%;
+            height: 4px;
+            margin-top: 7px;
+            background: var(--border-main);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .upd-indeterminate-track.visible {
+            display: block;
+        }
+        .upd-indeterminate-bar {
+            width: 35%;
+            height: 100%;
+            background: var(--color-primary);
+            border-radius: 3px;
+            animation: upd-slide 1.2s ease-in-out infinite;
+        }
+        @keyframes upd-slide {
+            0%   { transform: translateX(-110%); }
+            100% { transform: translateX(310%); }
+        }
+
+        .upd-card {
+            background: var(--bg-inset);
+            border: 1px solid var(--border-main);
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .upd-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+            font-weight: bold;
+        }
+        .upd-meta {
+            font-size: 0.77rem;
+            color: var(--text-muted);
+        }
+        .upd-pkg-list {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            background: var(--bg-card);
+            border-radius: 5px;
+            padding: 5px 7px;
+            max-height: 58px;
+            overflow-y: auto;
+            word-break: break-word;
+            display: none;
+        }
+        .upd-pkg-list.visible { display: block; }
+        .upd-footer-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            padding-top: 6px;
+            border-top: 1px solid var(--border-main);
+        }
+
+        /* Klar erkennbarer, aber nicht zu greller roter Button für den Pi-Neustart */
+        .btn-danger-solid {
+            background: #b71c1c;
+            color: #ffffff;
+            border: 1px solid #e53935;
+            font-weight: bold;
+        }
+        .btn-danger-solid:hover:not(:disabled) {
+            background: #d32f2f;
+        }
+
     </style>
 </head>
 <body>
@@ -758,6 +945,7 @@
                 <path d="M12 2C6.49 2 2 6.03 2 11c0 3.87 3.13 7 7 7h1.5c.83 0 1.5.67 1.5 1.5 0 .39-.15.74-.39 1.01-.23.26-.38.61-.38.99 0 .83.67 1.5 1.5 1.5H14c4.97 0 9-4.03 9-9 0-4.97-4.49-9-11-9zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 8 6.5 8 8 8.67 8 9.5 7.33 11 6.5 11zm3-4C8.67 7 8 6.33 8 5.5S8.67 4 9.5 4s1.5.67 1.5 1.5S10.33 7 9.5 7zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 4 14.5 4s1.5.67 1.5 1.5S15.33 7 14.5 7zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 8 17.5 8s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
             </svg>
         </button>
+        <button id="btn-open-updates" class="btn-gui-opts btn-icon-badge" onclick="openUpdateModal()" title="System & Updates">🔄<span id="upd-badge-dot" class="upd-badge-dot"></span></button>        </button>
         <button id="btn-fullscreen" class="btn-gui-opts" onclick="toggleFullscreen()" title="Vollbild">⛶</button>
     </div>
 </div>
@@ -816,6 +1004,92 @@
         </div>
 
         <button class="btn-primary" onclick="confirmGuiModal()" data-i18n="modal.btn_done">Fertig</button>
+    </div>
+</div>
+
+<!-- ========================================================== -->
+<!-- POPUP: SYSTEM & UPDATES (System, PlanaCord, Arduino)       -->
+<!-- ========================================================== -->
+<div id="update-modal" class="modal-backdrop" onclick="if(event.target === this) closeUpdateModal()">
+    <div class="modal-box modal-wide">
+        <div class="modal-header">
+            <h3 data-i18n="upd.title">🔄 System &amp; Updates</h3>
+            <button style="padding:4px 10px; font-weight:bold;" onclick="closeUpdateModal()">✕</button>
+        </div>
+
+        <!-- 30-Tage-Timer & Hinweiszeile -->
+        <div id="upd-timer-bar" class="upd-info-bar">
+            <span id="upd-last-check-text">...</span>
+            <span id="upd-reboot-note" style="display:none; color:var(--color-warn); font-weight:bold;" data-i18n="upd.reboot_banner">
+                ⚠️ Neustart des Raspberry Pi empfohlen (System-Update aktivieren).
+            </span>
+        </div>
+
+        <!-- Button: Reine Lese-Prüfung für alle 3 Bereiche -->
+        <button id="btn-upd-check" class="btn-primary" onclick="startUpdateCheck()" data-i18n="upd.btn_check">
+            🔍 Nach Updates suchen
+        </button>
+
+        <!-- Live-Fortschritts- & Ergebnis-Meldung (mit Ladekringel, Stoppuhr & Laufbalken) -->
+        <div id="upd-task-banner" class="upd-task-banner">
+            <div class="upd-task-row">
+                <span id="upd-task-spinner" class="upd-spinner"></span>
+                <span id="upd-task-text"></span>
+                <span id="upd-task-timer" class="upd-timer"></span>
+            </div>
+            <div id="upd-progress-bar" class="upd-indeterminate-track">
+                <div class="upd-indeterminate-bar"></div>
+            </div>
+        </div>
+
+        <!-- BEREICH 1: Raspberry Pi System-Updates (apt) -->
+        <div class="upd-card">
+            <div class="upd-card-head">
+                <span data-i18n="upd.sys_title">🐧 Raspberry Pi System (apt)</span>
+                <span id="upd-sys-state" class="upd-meta">...</span>
+            </div>
+            <div id="upd-sys-pkgs" class="upd-pkg-list"></div>
+            <button id="btn-upd-sys" class="btn-warn" style="padding:7px;" onclick="installSystemUpdates()" disabled data-i18n="upd.btn_install_sys">
+                ⬇️ System aktualisieren
+            </button>
+        </div>
+
+        <!-- BEREICH 2: PlanaCord Software (GitHub) -->
+        <div class="upd-card">
+            <div class="upd-card-head">
+                <span data-i18n="upd.pi_title">📐 PlanaCord Software (GitHub)</span>
+                <span id="upd-pi-state" class="upd-meta">...</span>
+            </div>
+            <div id="upd-pi-versions" class="upd-meta">...</div>
+            <div id="upd-pi-notes" class="upd-pkg-list"></div>
+            <button id="btn-upd-pi" class="btn-success" style="padding:7px;" onclick="installPlanacordUpdate()" disabled data-i18n="upd.btn_install_pi">
+                ⬇️ PlanaCord aktualisieren
+            </button>
+        </div>
+
+        <!-- BEREICH 3: Arduino Mega 2560 Firmware (arduino-cli) -->
+        <div class="upd-card">
+            <div class="upd-card-head">
+                <span data-i18n="upd.ard_title">⚡ Arduino Mega 2560 Firmware</span>
+                <span id="upd-ard-state" class="upd-meta">...</span>
+            </div>
+            <div id="upd-ard-versions" class="upd-meta">...</div>
+            <button id="btn-upd-ard" class="btn-warn" style="padding:7px;" onclick="flashArduinoUpdate()" data-i18n="upd.btn_reflash_ard">
+                ⚡ Arduino neu flashen
+            </button>
+        </div>
+
+        <!-- Wartungs-Buttons: Dienst neu starten / Raspberry Pi neu starten -->
+        <div class="upd-footer-row">
+            <button id="btn-upd-restart" style="padding:7px; font-size:0.82rem;" onclick="restartPlanacordService()" data-i18n="upd.btn_restart_srv">
+                🔄 Dienst neu starten
+            </button>
+            <button id="btn-upd-reboot" class="btn-danger-solid" style="padding:7px; font-size:0.82rem;" onclick="rebootRaspberryPi()" data-i18n="upd.btn_reboot_pi">
+                ⏻ Pi neu starten
+            </button>
+        </div>
+
+        <button class="btn-primary" onclick="closeUpdateModal()" data-i18n="upd.btn_close">Schließen</button>
     </div>
 </div>
 
@@ -1537,6 +1811,10 @@
             renderDerivedParamsInfo(lastSettingsCache.derived);
         }
 
+        if (lastUpdateOverview) {
+            renderUpdateUI(lastUpdateOverview, lastUpdateTask);
+        }
+
         pollControlStatus();
     }
 
@@ -1652,6 +1930,7 @@
         loadWorkspaces();
         loadGcodeFiles();
         loadParameters(); // Aktuelle Maschinen-Parameter beim Seitenstart laden
+        loadUpdateStatus(); // Update-Status & 30-Tage-Hinweis-Punkt beim Start laden
         pollControlStatus();
         setInterval(pollControlStatus, 2000);
     });
@@ -2561,6 +2840,424 @@
         } else {
             alert(formatServerMessage(data));
         }
+    }
+
+// =====================================================================
+    // 9. UPDATE- & WARTUNGS-MANAGER (System, PlanaCord-GitHub, Arduino)
+    // =====================================================================
+    // Zwischenspeicher für den letzten vom Raspberry Pi empfangenen Stand
+    let lastUpdateOverview = null;
+    let lastUpdateTask = null;
+
+    // Timer-IDs für Server-Abfragen (alle 1,5 s) und lokale Sekundenuhr (jede 1 s)
+    let updatePollTimer = null;
+    let updateClockTimer = null;
+
+    // Startzeitpunkt (in Millisekunden) der laufenden Aktion für die Stoppuhr "(12 s)"
+    let updateStartedAt = null;
+
+    // Merkt sich, ob beim letzten Durchlauf noch ein Update aktiv war (für sauberen Abschluss)
+    let lastUpdateWasBusy = false;
+
+    // Steuert, ob eine alte Abschlussmeldung ("Update-Prüfung abgeschlossen!") beim
+    // erneuten Öffnen des Fensters ausgeblendet bleibt (true = ausgeblendet)
+    let hideFinishedUpdateBanner = true;
+
+    // Merkt sich, ob das Update-Menü die Statuszeile unter X/Y beschrieben hat,
+    // damit sie beim Schließen des Fensters wieder sauber auf "Bereit." zurückspringt
+    let updateWroteHeaderStatus = false;
+
+    // --- Sekundenuhr starten (tickt jede Sekunde sichtbar hoch: 0 s, 1 s, 2 s ...) ---
+    function startUpdateClock() {
+        if (!updateStartedAt) {
+            updateStartedAt = Date.now();
+        }
+        updateElapsedTimeLabel();
+        if (!updateClockTimer) {
+            updateClockTimer = setInterval(updateElapsedTimeLabel, 1000);
+        }
+    }
+
+    // --- Sekundenuhr anhalten & Anzeige leeren ---
+    function stopUpdateClock() {
+        if (updateClockTimer) {
+            clearInterval(updateClockTimer);
+            updateClockTimer = null;
+        }
+        updateStartedAt = null;
+        const timerEl = document.getElementById('upd-task-timer');
+        if (timerEl) timerEl.innerText = '';
+    }
+
+    // Aktualisiert nur die Sekundenzahl im Banner, ohne die Lauf-Animation zu unterbrechen
+    function updateElapsedTimeLabel() {
+        const timerEl = document.getElementById('upd-task-timer');
+        if (!timerEl || !updateStartedAt) return;
+        const secs = Math.max(0, Math.floor((Date.now() - updateStartedAt) / 1000));
+        timerEl.innerText = `(${secs} s)`;
+    }
+
+    // Schaltet alle Buttons im Update-Fenster während einer laufenden Aktion sofort gesperrt/frei
+    function setUpdateButtonsDisabled(disabled) {
+        ['btn-upd-check', 'btn-upd-sys', 'btn-upd-pi', 'btn-upd-ard', 'btn-upd-restart', 'btn-upd-reboot']
+            .forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = disabled;
+            });
+    }
+
+    // Zeigt sofort (ohne Wartezeit auf den Server!) den aktiven Ladezustand mit
+    // drehendem Ladekringel, Laufbalken, Sekundenuhr und Lade-Mauszeiger an
+    function showImmediateUpdateBusy(text) {
+        const banner = document.getElementById('upd-task-banner');
+        const spinner = document.getElementById('upd-task-spinner');
+        const textEl = document.getElementById('upd-task-text');
+        const progBar = document.getElementById('upd-progress-bar');
+
+        if (banner) {
+            banner.classList.add('visible');
+            banner.classList.remove('ok', 'error');
+        }
+        if (spinner) spinner.classList.add('visible');
+        if (progBar) progBar.classList.add('visible');
+        if (textEl) textEl.innerText = text;
+
+        // Mauszeiger auf Lade-Symbol umschalten & Buttons sofort gegen Doppelklick sperren
+        document.body.classList.add('upd-working');
+        setUpdateButtonsDisabled(true);
+        startUpdateClock();
+    }
+
+    // Öffnet das Update-Popup – alte "abgeschlossen"-Meldungen bleiben dabei ausgeblendet!
+    function openUpdateModal() {
+        // Nur wenn aktuell KEIN Update läuft, alte Ergebnis-Banner verstecken
+        if (!(lastUpdateTask && lastUpdateTask.busy)) {
+            hideFinishedUpdateBanner = true;
+        }
+        document.getElementById('update-modal').classList.add('open');
+        loadUpdateStatus();
+    }
+
+    // Schließt das Update-Popup und räumt alte Meldungen (auch unter X/Y) sauber auf
+    function closeUpdateModal() {
+        document.getElementById('update-modal').classList.remove('open');
+
+        // Beim nächsten Öffnen soll keine alte "abgeschlossen"-Meldung mehr stehen
+        if (!(lastUpdateTask && lastUpdateTask.busy)) {
+            hideFinishedUpdateBanner = true;
+        }
+
+        // Falls das Update-Menü die Statuszeile unter X/Y beschrieben hat, wieder auf "Bereit." setzen
+        if (updateWroteHeaderStatus) {
+            updateWroteHeaderStatus = false;
+            setStatus(t('header.status_ready'));
+        }
+    }
+
+    // Startet die regelmäßige Live-Abfrage (alle 1,5 Sekunden), solange ein Update arbeitet
+    function startUpdatePolling() {
+        if (updatePollTimer) return;
+        updatePollTimer = setInterval(loadUpdateStatus, 1500);
+    }
+
+    // Stoppt die Live-Abfrage wieder, sobald der Vorgang auf dem Pi fertig ist
+    function stopUpdatePolling() {
+        if (updatePollTimer) {
+            clearInterval(updatePollTimer);
+            updatePollTimer = null;
+        }
+    }
+
+    // Ruft GET /api/updates/status ab (mit Zeitstempel & 'no-store', damit der Browser nie alte Daten cacht!)
+    async function loadUpdateStatus() {
+        try {
+            const res = await apiFetch('/api/updates/status?t=' + Date.now(), {cache: 'no-store'});
+            const data = await res.json();
+            if (data.status === 'ok' && data.overview) {
+                lastUpdateOverview = data.overview;
+                lastUpdateTask = data.task || null;
+                renderUpdateUI(lastUpdateOverview, lastUpdateTask);
+
+                // Solange der Raspberry Pi arbeitet (busy=true), weiter live abfragen
+                if (lastUpdateTask && lastUpdateTask.busy) {
+                    startUpdatePolling();
+                } else {
+                    stopUpdatePolling();
+                }
+            }
+        } catch (e) {
+            // Während eines Dienst- oder Pi-Neustarts kurz nicht erreichbar -> ruhig ignorieren
+        }
+    }
+
+    // Aktualisiert den gelben Hinweis-Punkt im Header und alle Elemente im Update-Popup
+    function renderUpdateUI(ov, task) {
+        const lastRes = ov.last_check_result || null;
+        const sysInfo = lastRes ? lastRes.system : null;
+        const ghInfo = lastRes ? lastRes.github : null;
+
+        const sysCount = (sysInfo && sysInfo.checked) ? (sysInfo.count || 0) : 0;
+        const piAvail = Boolean(ghInfo && ghInfo.checked && ghInfo.pi_update_available);
+        const ardAvail = Boolean(
+            (ghInfo && ghInfo.checked && ghInfo.arduino_update_available)
+            || ov.local_arduino_flash_pending
+        );
+        const isBusy = Boolean(task && task.busy);
+
+        // --- 1. Mauszeiger & Sekundenuhr an den echten Server-Status koppeln ---
+        document.body.classList.toggle('upd-working', isBusy);
+        if (isBusy) {
+            startUpdateClock();
+        } else {
+            stopUpdateClock();
+            // Wenn der Vorgang gerade fertig geworden ist UND das Fenster noch offen ist,
+            // auch die Statuszeile unter X/Y auf die Abschlussmeldung aktualisieren
+            const modalOpen = document.getElementById('update-modal')?.classList.contains('open');
+            if (lastUpdateWasBusy && modalOpen && updateWroteHeaderStatus && task) {
+                setServerStatus(task);
+            }
+        }
+        lastUpdateWasBusy = isBusy;
+
+        // --- 2. Gelber Hinweis-Punkt oben in der Kopfzeile ---
+        const badgeDot = document.getElementById('upd-badge-dot');
+        if (badgeDot) {
+            const showDot = Boolean(
+                ov.reminder_due || ov.reboot_required || sysCount > 0 || piAvail || ardAvail
+            );
+            badgeDot.classList.toggle('visible', showDot);
+        }
+
+        // --- 3. 30-Tage-Timer & Neustart-Hinweis oben im Popup ---
+        const timerBar = document.getElementById('upd-timer-bar');
+        const checkText = document.getElementById('upd-last-check-text');
+        const rebootNote = document.getElementById('upd-reboot-note');
+
+        if (checkText) {
+            if (ov.days_since_check === null || ov.days_since_check === undefined) {
+                checkText.innerText = t('upd.last_check_never');
+            } else if (ov.reminder_due) {
+                checkText.innerText = t('upd.reminder_due', {limit: ov.reminder_days});
+            } else if (ov.days_since_check === 0) {
+                checkText.innerText = t('upd.last_check_today', {limit: ov.reminder_days});
+            } else {
+                checkText.innerText = t('upd.last_check_days', {
+                    days: ov.days_since_check,
+                    limit: ov.reminder_days
+                });
+            }
+        }
+        if (timerBar) timerBar.classList.toggle('due', Boolean(ov.reminder_due));
+        if (rebootNote) rebootNote.style.display = ov.reboot_required ? 'block' : 'none';
+
+        // --- 4. Live-Banner mit Ladekringel, Text & Laufbalken ---
+        const banner = document.getElementById('upd-task-banner');
+        const spinner = document.getElementById('upd-task-spinner');
+        const textEl = document.getElementById('upd-task-text');
+        const progBar = document.getElementById('upd-progress-bar');
+
+        if (banner && task) {
+            // Banner nur zeigen, wenn gerade etwas läuft ODER ein frisches Ergebnis dieser Sitzung vorliegt
+            const showBanner = isBusy || (!hideFinishedUpdateBanner && task.status && task.status !== 'idle');
+
+            if (showBanner) {
+                banner.classList.add('visible');
+                banner.classList.toggle('ok', !isBusy && task.status === 'ok');
+                banner.classList.toggle('error', !isBusy && task.status === 'error');
+                if (spinner) spinner.classList.toggle('visible', isBusy);
+                if (progBar) progBar.classList.toggle('visible', isBusy);
+
+                const prefix = isBusy ? '' : (task.status === 'ok' ? '✅ ' : '❌ ');
+                if (textEl) textEl.innerText = prefix + formatServerMessage(task);
+            } else {
+                banner.classList.remove('visible', 'ok', 'error');
+                if (spinner) spinner.classList.remove('visible');
+                if (progBar) progBar.classList.remove('visible');
+            }
+        }
+
+        // --- 5. Karte 1: Raspberry Pi System (apt) ---
+        const sysStateEl = document.getElementById('upd-sys-state');
+        const sysPkgsEl = document.getElementById('upd-sys-pkgs');
+        const btnSys = document.getElementById('btn-upd-sys');
+
+        if (sysStateEl) {
+            if (!sysInfo || !sysInfo.checked) {
+                sysStateEl.innerText = t('upd.sys_not_checked');
+                sysStateEl.style.color = 'var(--text-muted)';
+            } else if (sysCount > 0) {
+                sysStateEl.innerText = t('upd.sys_available', {count: sysCount});
+                sysStateEl.style.color = 'var(--color-warn)';
+            } else {
+                sysStateEl.innerText = t('upd.sys_uptodate');
+                sysStateEl.style.color = 'var(--color-pos)';
+            }
+        }
+        if (sysPkgsEl) {
+            if (sysInfo && sysInfo.packages && sysInfo.packages.length > 0) {
+                const suffix = sysCount > sysInfo.packages.length ? ` (+${sysCount - sysInfo.packages.length})` : '';
+                sysPkgsEl.innerText = sysInfo.packages.join(', ') + suffix;
+                sysPkgsEl.classList.add('visible');
+            } else {
+                sysPkgsEl.innerText = '';
+                sysPkgsEl.classList.remove('visible');
+            }
+        }
+        if (btnSys) btnSys.disabled = isBusy || sysCount === 0;
+
+        // --- 6. Karte 2: PlanaCord Software (GitHub) ---
+        const piStateEl = document.getElementById('upd-pi-state');
+        const piVerEl = document.getElementById('upd-pi-versions');
+        const piNotesEl = document.getElementById('upd-pi-notes');
+        const btnPi = document.getElementById('btn-upd-pi');
+
+        const remotePiVer = (ghInfo && ghInfo.remote_pi_version) ? ghInfo.remote_pi_version : ov.local_pi_version;
+        if (piVerEl) {
+            piVerEl.innerText = t('upd.pi_versions', {local: ov.local_pi_version, remote: remotePiVer});
+        }
+        if (piStateEl) {
+            if (!ghInfo || !ghInfo.checked) {
+                piStateEl.innerText = t('upd.sys_not_checked');
+                piStateEl.style.color = 'var(--text-muted)';
+            } else if (piAvail) {
+                piStateEl.innerText = t('upd.pi_available', {commits: ghInfo.commits_behind || 1});
+                piStateEl.style.color = 'var(--color-warn)';
+            } else {
+                piStateEl.innerText = t('upd.pi_uptodate');
+                piStateEl.style.color = 'var(--color-pos)';
+            }
+        }
+        if (piNotesEl) {
+            const notes = (ghInfo && ghInfo.remote_notes) ? ghInfo.remote_notes : ov.release_notes;
+            if (notes) {
+                piNotesEl.innerText = notes;
+                piNotesEl.classList.add('visible');
+            } else {
+                piNotesEl.classList.remove('visible');
+            }
+        }
+        if (btnPi) btnPi.disabled = isBusy || !piAvail;
+
+        // --- 7. Karte 3: Arduino Mega 2560 Firmware (Variante A: ruhig wenn aktuell) ---
+        const ardStateEl = document.getElementById('upd-ard-state');
+        const ardVerEl = document.getElementById('upd-ard-versions');
+        const btnArd = document.getElementById('btn-upd-ard');
+
+        const remoteArdVer = (ghInfo && ghInfo.remote_arduino_version)
+            ? ghInfo.remote_arduino_version
+            : ov.local_arduino_version;
+
+        if (ardVerEl) {
+            ardVerEl.innerText = t('upd.ard_versions', {
+                flashed: ov.flashed_arduino_version,
+                remote: remoteArdVer
+            });
+        }
+        if (ardStateEl) {
+            if (ardAvail) {
+                ardStateEl.innerText = t('upd.ard_available');
+                ardStateEl.style.color = 'var(--color-warn)';
+            } else {
+                ardStateEl.innerText = t('upd.ard_uptodate');
+                ardStateEl.style.color = 'var(--color-pos)';
+            }
+        }
+        if (btnArd) {
+            btnArd.disabled = isBusy;
+            // Gelbe Warnfarbe nur anzeigen, wenn tatsächlich eine neuere Firmware bereitsteht
+            btnArd.classList.toggle('btn-warn', ardAvail);
+            btnArd.innerText = ardAvail ? t('upd.btn_flash_ard') : t('upd.btn_reflash_ard');
+        }
+
+        // --- 8. Allgemeine Sperre während ein Update-Prozess läuft ---
+        const btnCheck = document.getElementById('btn-upd-check');
+        const btnRestart = document.getElementById('btn-upd-restart');
+        const btnReboot = document.getElementById('btn-upd-reboot');
+        if (btnCheck) btnCheck.disabled = isBusy;
+        if (btnRestart) btnRestart.disabled = isBusy;
+        if (btnReboot) btnReboot.disabled = isBusy;
+    }
+
+    // Hilfsfunktion: Zeigt SOFORT beim Klick Bewegung (Ladekringel + Stoppuhr + Balken)
+    // und sendet erst danach den Befehl an den Raspberry Pi
+    async function triggerUpdateAction(url, immediateMsgKey) {
+        hideFinishedUpdateBanner = false;
+        updateWroteHeaderStatus = true;
+
+        // Sofortiges optisches Feedback (noch bevor die Server-Antwort zurückkommt!)
+        const startText = immediateMsgKey ? t(immediateMsgKey) : '...';
+        showImmediateUpdateBusy(startText);
+        setStatus(startText);
+
+        try {
+            const res = await apiFetch(url, {method: 'POST'});
+            const data = await res.json();
+            setServerStatus(data);
+
+            if (data.status === 'ok') {
+                lastUpdateWasBusy = true;
+                startUpdatePolling();
+                loadUpdateStatus();
+            } else {
+                // Falls der Server ablehnt (z.B. kein Staffelstab): Ladezustand sofort wieder beenden
+                stopUpdateClock();
+                document.body.classList.remove('upd-working');
+                hideFinishedUpdateBanner = true;
+                await loadUpdateStatus();
+                alert(formatServerMessage(data));
+            }
+        } catch (e) {
+            stopUpdateClock();
+            document.body.classList.remove('upd-working');
+            hideFinishedUpdateBanner = true;
+            await loadUpdateStatus();
+        }
+    }
+
+    // Button: Online-Prüfung aller 3 Bereiche starten (reine Lese-Prüfung, ändert nichts!)
+    async function startUpdateCheck() {
+        await triggerUpdateAction('/api/updates/check', 'srv.upd_checking');
+    }
+
+    // Button: Raspberry Pi System-Updates installieren (mit Sicherheitsabfrage)
+    async function installSystemUpdates() {
+        const count = (lastUpdateOverview && lastUpdateOverview.last_check_result && lastUpdateOverview.last_check_result.system)
+            ? lastUpdateOverview.last_check_result.system.count
+            : 0;
+        if (!confirm(t('upd.confirm_sys', {count: count}))) return;
+        await triggerUpdateAction('/api/updates/install/system', 'srv.upd_sys_running');
+    }
+
+    // Button: PlanaCord-Code von GitHub laden (mit Sicherheitsabfrage)
+    async function installPlanacordUpdate() {
+        if (!confirm(t('upd.confirm_pi'))) return;
+        await triggerUpdateAction('/api/updates/install/planacord', 'srv.upd_pi_running');
+    }
+
+    // Button: Arduino Mega 2560 über USB kompilieren & flashen (mit strenger Sicherheitsabfrage)
+    async function flashArduinoUpdate() {
+        if (!confirm(t('upd.confirm_ard'))) return;
+        await triggerUpdateAction('/api/updates/install/arduino', 'srv.upd_ard_running');
+    }
+
+    // Button: PlanaCord-Dienst sauber neu starten (z.B. nach einem GitHub-Update)
+    async function restartPlanacordService() {
+        if (!confirm(t('upd.confirm_restart'))) return;
+        updateWroteHeaderStatus = true;
+        const res = await apiFetch('/api/updates/restart_service', {method: 'POST'});
+        const data = await res.json();
+        setServerStatus(data);
+        alert(formatServerMessage(data));
+    }
+
+    // Button: Gesamten Raspberry Pi neu starten (z.B. nach einem Kernel-/System-Update)
+    async function rebootRaspberryPi() {
+        if (!confirm(t('upd.confirm_reboot'))) return;
+        updateWroteHeaderStatus = true;
+        const res = await apiFetch('/api/updates/reboot', {method: 'POST'});
+        const data = await res.json();
+        setServerStatus(data);
+        alert(formatServerMessage(data));
     }
 
 </script>

@@ -157,3 +157,20 @@ DEFAULT_HARDWARE_PASSWORD = "1234"
 
 # Nach wie vielen Tagen ohne Update-Prüfung soll ein Hinweis erscheinen?
 UPDATE_REMINDER_DAYS = 30
+
+# --- 15. Update-System (System, GitHub & Arduino-Flash) ---
+# Lokale Statusdatei für das Datum der letzten Update-Prüfung & die geflashte Arduino-Version
+# (steht bereits in .gitignore und wird bei Updates nicht überschrieben)
+UPDATE_STATUS_FILE = "update_status.json"
+
+# Unterordner mit dem Arduino-Sketch (PlanaCord.ino, config.h, pins.h)
+FIRMWARE_DIR = "firmware/PlanaCord"
+
+# Board-Kennung für den Arduino Mega 2560 (für arduino-cli)
+ARDUINO_FQBN = "arduino:avr:mega"
+
+# Vollständiger Pfad zum installierten arduino-cli Werkzeug
+ARDUINO_CLI_BIN = "/usr/local/bin/arduino-cli"
+
+# Hauptzweig auf GitHub, von dem PlanaCord-Updates geladen werden
+GIT_BRANCH = "main"
