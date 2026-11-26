@@ -198,7 +198,6 @@
     "settings_hw_saved": "Hardware parameters saved and active immediately!",
     "settings_hw_reset": "Hardware parameters reset to factory defaults!",
     "pw_changed": "Hardware password changed successfully!",
-    "job_busy": "Locked: A G-Code job is currently running!",
     "upd_busy": "An update process is already running! Please wait.",
     "upd_checking": "Checking for updates (System, PlanaCord, Arduino)...",
     "upd_offline": "No internet connection detected. Please connect to home Wi-Fi first.",
@@ -211,7 +210,12 @@
     "upd_ard_running": "Compiling & flashing Arduino Mega 2560 (USB briefly disconnected)...",
     "upd_ard_done": "Arduino Mega 2560 successfully flashed to version {ver}!",
     "upd_restarting": "Restarting PlanaCord service (please wait a moment)...",
-    "upd_rebooting": "Rebooting Raspberry Pi now (please wait approx. 45 seconds)..."
+    "upd_rebooting": "Rebooting Raspberry Pi now (please wait approx. 45 seconds)...",
+    "wifi_busy": "Wi-Fi switch already in progress! Please wait.",
+    "wifi_saved": "Home Wi-Fi '{ssid}' saved!",
+    "wifi_missing_home": "No home Wi-Fi saved yet! Please enter SSID and password first.",
+    "wifi_switching_wap": "Switching to PlanaCord WAP '{ssid}'! Connect your device to '{ssid}' and open http://{ip}:5000",
+    "wifi_switching_home": "Switching to home Wi-Fi '{ssid}'! Connect your device to '{ssid}' (if it fails, the Pi automatically falls back to '{wap}' after ~25 s)."
   },
   "params": {
     "open_title": "⚙️ Operation & Comfort (Open)",
@@ -291,5 +295,27 @@
     "confirm_ard": "SAFETY CHECK – FLASH ARDUINO:\n\n1. Is the machine at a complete standstill?\n2. Is the tool (router / laser) powered off?\n\nUSB will briefly disconnect and the Arduino will reboot. Continue now?",
     "confirm_restart": "Restart the PlanaCord web server now? Connection will briefly drop for ~5 seconds.",
     "confirm_reboot": "Reboot the entire Raspberry Pi now? The machine will be unreachable for ~45 seconds."
+  },
+  "wifi": {
+    "title": "📶 Wi-Fi & Network",
+    "mode_wap": "📡 PlanaCord WAP (Default)",
+    "mode_home": "🌐 Home Wi-Fi (Updates)",
+    "mode_offline": "⚪ Disconnected",
+    "info_line": "Wi-Fi: {ssid} ({ip})",
+    "lan_line": "Ethernet LAN: {ip}",
+    "btn_to_home": "🌐 Connect to Home Wi-Fi for Updates",
+    "btn_to_wap": "📡 Switch back to PlanaCord WAP",
+    "btn_setup_toggle": "⚙️ Configure / change Home Wi-Fi",
+    "saved_home": "Saved Home Wi-Fi: {ssid}",
+    "no_home_saved": "No Home Wi-Fi configured yet.",
+    "btn_scan": "🔍 Scan networks",
+    "scanning": "Scanning Wi-Fi networks...",
+    "scan_empty": "No networks found (just type SSID manually).",
+    "ssid_placeholder": "Wi-Fi Name (SSID)",
+    "pw_placeholder": "Wi-Fi Password (blank = keep current)",
+    "btn_save_home": "💾 Save Home Wi-Fi",
+    "confirm_to_home": "Switch to Home Wi-Fi \"{ssid}\"?\n\nThe PlanaCord WAP connection will drop. Connect your phone/laptop to \"{ssid}\" afterwards.\n\n(If the password is wrong or the router is out of range, the Pi will automatically fall back to PlanaCord WAP after ~25 seconds.)",
+    "confirm_to_wap": "Switch back to PlanaCord WAP \"{wap}\"?\n\nHome Wi-Fi will disconnect. Connect your phone/laptop to \"{wap}\" and open:\nhttp://{ip}:5000",
+    "fullscreen_title": "Toggle Fullscreen"
   }
 }

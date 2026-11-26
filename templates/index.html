@@ -907,6 +907,45 @@
             background: #d32f2f;
         }
 
+/* === WLAN-STEUERUNG IM SYSTEM-&-UPDATE-POPUP === */
+        .wifi-badge {
+            font-size: 0.74rem;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-main);
+            white-space: nowrap;
+        }
+        .wifi-badge.wap {
+            color: var(--color-pos);
+            border-color: var(--color-success);
+        }
+        .wifi-badge.home {
+            color: var(--color-primary);
+            border-color: var(--color-primary);
+        }
+        .wifi-setup-box {
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 4px;
+            padding-top: 8px;
+            border-top: 1px dashed var(--border-main);
+        }
+        .wifi-setup-box.visible {
+            display: flex;
+        }
+        .wifi-setup-box input, .wifi-setup-box select {
+            width: 100%;
+            padding: 6px 8px;
+            font-size: 0.85rem;
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-input);
+            border-radius: 6px;
+        }
+
     </style>
 </head>
 <body>
@@ -1023,6 +1062,41 @@
             <span id="upd-reboot-note" style="display:none; color:var(--color-warn); font-weight:bold;" data-i18n="upd.reboot_banner">
                 ⚠️ Neustart des Raspberry Pi empfohlen (System-Update aktivieren).
             </span>
+        </div>
+
+        <!-- BEREICH 0: WLAN & Netzwerk (PlanaCord-WAP <-> Heim-WLAN für Updates) -->
+        <div class="upd-card">
+            <div class="upd-card-head">
+                <span data-i18n="wifi.title">📶 WLAN &amp; Netzwerk</span>
+                <span id="wifi-mode-badge" class="wifi-badge">...</span>
+            </div>
+            <div id="wifi-active-info" class="upd-meta">...</div>
+            <div id="wifi-lan-info" class="upd-meta" style="display:none;"></div>
+
+            <!-- Manueller Hauptschalter: Wechselt je nach Modus zwischen Heim-WLAN und PlanaCord-WAP -->
+            <button id="btn-wifi-switch" class="btn-primary" style="padding:7px;" onclick="switchWifiMode()" data-i18n="wifi.btn_to_home">
+                🌐 Für Updates mit Heim-WLAN verbinden
+            </button>
+
+            <!-- Aufklappbarer Bereich zum Hinterlegen/Ändern der Heim-WLAN-Daten -->
+            <button style="padding:5px 8px; font-size:0.78rem;" onclick="toggleWifiSetupBox()" data-i18n="wifi.btn_setup_toggle">
+                ⚙️ Heim-WLAN einrichten / ändern
+            </button>
+
+            <div id="wifi-setup-box" class="wifi-setup-box">
+                <div id="wifi-saved-hint" class="upd-meta">...</div>
+                <div style="display:flex; gap:6px;">
+                    <select id="wifi-scan-select" style="flex:1; display:none;" onchange="selectScannedWifi()"></select>
+                    <button id="btn-wifi-scan" style="padding:6px 10px; font-size:0.78rem; white-space:nowrap;" onclick="scanWifiNetworks()" data-i18n="wifi.btn_scan">
+                        🔍 Netze suchen
+                    </button>
+                </div>
+                <input type="text" id="wifi-home-ssid" data-i18n-placeholder="wifi.ssid_placeholder" placeholder="WLAN-Name (SSID)">
+                <input type="password" id="wifi-home-pw" data-i18n-placeholder="wifi.pw_placeholder" placeholder="WLAN-Passwort (leer = altes behalten)">
+                <button class="btn-success" style="padding:7px;" onclick="saveHomeWifi()" data-i18n="wifi.btn_save_home">
+                    💾 Heim-WLAN speichern
+                </button>
+            </div>
         </div>
 
         <!-- Button: Reine Lese-Prüfung für alle 3 Bereiche -->
@@ -1813,6 +1887,10 @@
 
         if (lastUpdateOverview) {
             renderUpdateUI(lastUpdateOverview, lastUpdateTask);
+        }
+
+        if (lastWifiStatus) {
+            renderWifiUI(lastWifiStatus);
         }
 
         pollControlStatus();
@@ -2936,9 +3014,12 @@
         }
         document.getElementById('update-modal').classList.add('open');
         loadUpdateStatus();
+
+        loadWifiStatus(); // Aktuellen WLAN-Modus & IP beim Öffnen laden
+
     }
 
-    // Schließt das Update-Popup und räumt alte Meldungen (auch unter X/Y) sauber auf
+    // Schließt das Update-Popup und räumt alte Meldungen (auch unter X/Y) sowie das WLAN-Klappmenü sauber auf
     function closeUpdateModal() {
         document.getElementById('update-modal').classList.remove('open');
 
@@ -2947,7 +3028,15 @@
             hideFinishedUpdateBanner = true;
         }
 
-        // Falls das Update-Menü die Statuszeile unter X/Y beschrieben hat, wieder auf "Bereit." setzen
+        // WLAN-Einrichtungsbereich wieder einklappen, Scan-Dropdown ausblenden & Passwortfeld leeren
+        const wifiBox = document.getElementById('wifi-setup-box');
+        if (wifiBox) wifiBox.classList.remove('visible');
+        const wifiSel = document.getElementById('wifi-scan-select');
+        if (wifiSel) wifiSel.style.display = 'none';
+        const wifiPw = document.getElementById('wifi-home-pw');
+        if (wifiPw) wifiPw.value = '';
+
+        // Falls Update- oder WLAN-Aktionen die Statuszeile unter X/Y beschrieben haben -> wieder auf "Bereit."
         if (updateWroteHeaderStatus) {
             updateWroteHeaderStatus = false;
             setStatus(t('header.status_ready'));
@@ -3256,6 +3345,222 @@
         updateWroteHeaderStatus = true;
         const res = await apiFetch('/api/updates/reboot', {method: 'POST'});
         const data = await res.json();
+        setServerStatus(data);
+        alert(formatServerMessage(data));
+    }
+
+// =====================================================================
+    // 10. WLAN-STEUERUNG (PlanaCord-WAP <-> Heim-WLAN) & VOLLBILDMODUS
+    // =====================================================================
+    let lastWifiStatus = null;
+
+    // Vollbildmodus am Handy/Tablet/Laptop umschalten (für den Button ⛶)
+    function toggleFullscreen() {
+        const docEl = document.documentElement;
+        if (!document.fullscreenElement) {
+            if (docEl.requestFullscreen) {
+                docEl.requestFullscreen().catch(() => {});
+            } else if (docEl.webkitRequestFullscreen) {
+                docEl.webkitRequestFullscreen();
+            }
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            }
+        }
+    }
+
+    // Klappbereich für Heim-WLAN-Zugangsdaten ein-/ausblenden
+    function toggleWifiSetupBox() {
+        const box = document.getElementById('wifi-setup-box');
+        if (box) box.classList.toggle('visible');
+    }
+
+    // Aktuellen WLAN-Status (WAP vs. Heim-WLAN, IP-Adressen) vom Pi abrufen
+    async function loadWifiStatus() {
+        try {
+            const res = await apiFetch('/api/wifi/status?t=' + Date.now(), {cache: 'no-store'});
+            const data = await res.json();
+            if (data.status === 'ok' && data.wifi) {
+                lastWifiStatus = data.wifi;
+                renderWifiUI(lastWifiStatus);
+            }
+        } catch (e) {
+            // Bei Verbindungswechsel ruhig ignorieren
+        }
+    }
+
+    // Aktualisiert alle Anzeigen & den Hauptschalter in der WLAN-Karte
+    function renderWifiUI(w) {
+        const badge = document.getElementById('wifi-mode-badge');
+        const infoEl = document.getElementById('wifi-active-info');
+        const lanEl = document.getElementById('wifi-lan-info');
+        const btnSwitch = document.getElementById('btn-wifi-switch');
+        const savedHint = document.getElementById('wifi-saved-hint');
+        const ssidInput = document.getElementById('wifi-home-ssid');
+
+        if (badge) {
+            badge.classList.remove('wap', 'home');
+            if (w.mode === 'wap') {
+                badge.classList.add('wap');
+                badge.innerText = t('wifi.mode_wap');
+            } else if (w.mode === 'home') {
+                badge.classList.add('home');
+                badge.innerText = t('wifi.mode_home');
+            } else {
+                badge.innerText = t('wifi.mode_offline');
+            }
+        }
+
+        if (infoEl) {
+            infoEl.innerText = t('wifi.info_line', {
+                ssid: w.active_ssid || '-',
+                ip: w.wifi_ip || '-'
+            });
+        }
+
+        // LAN-Adresse nur einblenden, wenn tatsächlich ein LAN-Kabel aktiv verbunden ist
+        if (lanEl) {
+            if (w.lan_ip) {
+                lanEl.innerText = t('wifi.lan_line', {ip: w.lan_ip});
+                lanEl.style.display = 'block';
+            } else {
+                lanEl.style.display = 'none';
+            }
+        }
+
+        if (savedHint) {
+            savedHint.innerText = w.home_ssid
+                ? t('wifi.saved_home', {ssid: w.home_ssid})
+                : t('wifi.no_home_saved');
+        }
+
+        // SSID-Feld nur vorbefüllen, wenn der Benutzer gerade nichts anderes eingetippt hat
+        if (ssidInput && !ssidInput.value && w.home_ssid) {
+            ssidInput.value = w.home_ssid;
+        }
+
+        // Hauptschalter passend zum aktuellen Modus beschriften & einfärben
+        if (btnSwitch) {
+            if (w.mode === 'wap') {
+                btnSwitch.innerText = t('wifi.btn_to_home');
+                btnSwitch.className = 'btn-primary';
+                // Wenn noch kein Heim-WLAN gespeichert ist, trotzdem klickbar lassen -> öffnet Setup
+            } else {
+                btnSwitch.innerText = t('wifi.btn_to_wap');
+                btnSwitch.className = 'btn-warn';
+            }
+        }
+    }
+
+    // Verfügbare WLAN-Netze scannen und ins Auswahlfeld eintragen
+    async function scanWifiNetworks() {
+        const btn = document.getElementById('btn-wifi-scan');
+        const sel = document.getElementById('wifi-scan-select');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = t('wifi.scanning');
+        }
+        try {
+            const res = await apiFetch('/api/wifi/scan');
+            const data = await res.json();
+            if (sel) {
+                sel.innerHTML = '';
+                const list = data.networks || [];
+                if (list.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = t('wifi.scan_empty');
+                    sel.appendChild(opt);
+                } else {
+                    const head = document.createElement('option');
+                    head.value = '';
+                    head.textContent = '-- WLAN auswählen --';
+                    sel.appendChild(head);
+                    list.forEach(net => {
+                        const opt = document.createElement('option');
+                        opt.value = net.ssid;
+                        opt.textContent = `${net.ssid} (${net.signal}% · ${net.security})`;
+                        sel.appendChild(opt);
+                    });
+                }
+                sel.style.display = 'block';
+            }
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = t('wifi.btn_scan');
+            }
+        }
+    }
+
+    // Übernimmt ein aus dem Scan-Dropdown gewähltes WLAN direkt ins SSID-Feld
+    function selectScannedWifi() {
+        const sel = document.getElementById('wifi-scan-select');
+        const input = document.getElementById('wifi-home-ssid');
+        if (sel && input && sel.value) {
+            input.value = sel.value;
+        }
+    }
+
+    // Speichert das eingegebene Heim-WLAN (SSID + Passwort) lokal auf dem Pi
+    async function saveHomeWifi() {
+        const ssid = (document.getElementById('wifi-home-ssid')?.value || '').trim();
+        const password = document.getElementById('wifi-home-pw')?.value || '';
+
+        const res = await apiFetch('/api/wifi/save_home', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ssid, password})
+        });
+        const data = await res.json();
+        updateWroteHeaderStatus = true;
+        setServerStatus(data);
+
+        if (data.status === 'ok') {
+            // Passwortfeld nach dem Speichern direkt wieder leeren
+            const pwEl = document.getElementById('wifi-home-pw');
+            if (pwEl) pwEl.value = '';
+            if (data.wifi) {
+                lastWifiStatus = data.wifi;
+                renderWifiUI(lastWifiStatus);
+            }
+            alert(formatServerMessage(data));
+        } else {
+            alert(formatServerMessage(data));
+        }
+    }
+
+    // Manueller Umschalter zwischen PlanaCord-WAP und Heim-WLAN
+    async function switchWifiMode() {
+        if (!lastWifiStatus) await loadWifiStatus();
+        if (!lastWifiStatus) return;
+
+        const target = (lastWifiStatus.mode === 'wap') ? 'home' : 'wap';
+
+        // Wenn auf Heim-WLAN gewechselt werden soll, aber noch keines gespeichert ist -> Setup aufklappen
+        if (target === 'home' && (!lastWifiStatus.home_ssid || !lastWifiStatus.home_has_password)) {
+            const box = document.getElementById('wifi-setup-box');
+            if (box) box.classList.add('visible');
+            alert(t('srv.wifi_missing_home'));
+            return;
+        }
+
+        const confirmText = (target === 'home')
+            ? t('wifi.confirm_to_home', {ssid: lastWifiStatus.home_ssid})
+            : t('wifi.confirm_to_wap', {wap: lastWifiStatus.wap_ssid, ip: lastWifiStatus.wap_ip});
+
+        if (!confirm(confirmText)) return;
+
+        const res = await apiFetch('/api/wifi/switch', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({target})
+        });
+        const data = await res.json();
+        updateWroteHeaderStatus = true;
         setServerStatus(data);
         alert(formatServerMessage(data));
     }

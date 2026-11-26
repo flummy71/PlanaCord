@@ -198,7 +198,6 @@
     "settings_hw_saved": "Hardware-Parameter gespeichert und sofort aktiv!",
     "settings_hw_reset": "Hardware-Parameter auf Werkseinstellung zurückgesetzt!",
     "pw_changed": "Hardware-Passwort erfolgreich geändert!",
-    "job_busy": "Gesperrt: Es läuft gerade ein G-Code-Auftrag!",
     "upd_busy": "Es läuft bereits ein Update-Vorgang! Bitte kurz warten.",
     "upd_checking": "Suche nach Updates (System, PlanaCord, Arduino)...",
     "upd_offline": "Kein Internetzugang erkannt. Bitte zuerst mit dem Heim-WLAN verbinden.",
@@ -211,7 +210,12 @@
     "upd_ard_running": "Kompiliere & flashe Arduino Mega 2560 (USB wird kurz getrennt)...",
     "upd_ard_done": "Arduino Mega 2560 erfolgreich auf Version {ver} geflasht!",
     "upd_restarting": "PlanaCord-Dienst wird neu gestartet (bitte kurz warten)...",
-    "upd_rebooting": "Raspberry Pi startet jetzt neu (ca. 45 Sekunden warten)..."
+    "upd_rebooting": "Raspberry Pi startet jetzt neu (ca. 45 Sekunden warten)...",
+    "wifi_busy": "WLAN-Wechsel läuft bereits! Bitte kurz warten.",
+    "wifi_saved": "Heim-WLAN '{ssid}' gespeichert!",
+    "wifi_missing_home": "Noch kein Heim-WLAN gespeichert! Bitte erst SSID und Passwort eintragen.",
+    "wifi_switching_wap": "Schalte auf PlanaCord-WAP '{ssid}' um! Verbinde dein Gerät mit '{ssid}' und öffne http://{ip}:5000",
+    "wifi_switching_home": "Schalte auf Heim-WLAN '{ssid}' um! Verbinde dein Gerät mit '{ssid}' (bei Fehler kehrt der Pi nach ca. 25 s automatisch zu '{wap}' zurück)."
   },
   "params": {
     "open_title": "⚙️ Betrieb & Komfort (Offen)",
@@ -291,5 +295,27 @@
     "confirm_ard": "SICHERHEITSABFRAGE – ARDUINO FLASHEN:\n\n1. Steht die Maschine im absoluten Stillstand?\n2. Ist das Werkzeug (Fräse / Laser) ausgeschaltet?\n\nWährend des Flashens wird die USB-Verbindung kurz getrennt und der Arduino startet neu. Jetzt fortfahren?",
     "confirm_restart": "PlanaCord-Webserver jetzt neu starten? Die Verbindung wird für ca. 5 Sekunden kurz unterbrochen.",
     "confirm_reboot": "Gesamten Raspberry Pi jetzt neu starten? Die Maschine ist für ca. 45 Sekunden nicht erreichbar."
+  },
+  "wifi": {
+    "title": "📶 WLAN & Netzwerk",
+    "mode_wap": "📡 PlanaCord-WAP (Standard)",
+    "mode_home": "🌐 Heim-WLAN (Updates)",
+    "mode_offline": "⚪ Getrennt",
+    "info_line": "WLAN: {ssid} ({ip})",
+    "lan_line": "LAN-Kabel: {ip}",
+    "btn_to_home": "🌐 Für Updates mit Heim-WLAN verbinden",
+    "btn_to_wap": "📡 Zurück zu PlanaCord-WAP",
+    "btn_setup_toggle": "⚙️ Heim-WLAN einrichten / ändern",
+    "saved_home": "Gespeichertes Heim-WLAN: {ssid}",
+    "no_home_saved": "Noch kein Heim-WLAN hinterlegt.",
+    "btn_scan": "🔍 Netze suchen",
+    "scanning": "Suche WLAN-Netze...",
+    "scan_empty": "Keine Netze gefunden (Name einfach manuell eintippen).",
+    "ssid_placeholder": "WLAN-Name (SSID)",
+    "pw_placeholder": "WLAN-Passwort (leer = altes behalten)",
+    "btn_save_home": "💾 Heim-WLAN speichern",
+    "confirm_to_home": "Auf das Heim-WLAN \"{ssid}\" umschalten?\n\nDie Verbindung zum PlanaCord-WAP wird dabei getrennt. Verbinde dein Handy/Laptop anschließend ebenfalls mit \"{ssid}\".\n\n(Falls das Passwort falsch ist oder das Netz nicht erreichbar ist, schaltet der Pi nach ca. 25 Sekunden automatisch zurück ins PlanaCord-WAP.)",
+    "confirm_to_wap": "Zurück zum eigenen PlanaCord-WLAN \"{wap}\" schalten?\n\nDie Verbindung zum Heim-WLAN wird getrennt. Verbinde dein Handy/Laptop danach mit \"{wap}\" und öffne:\nhttp://{ip}:5000",
+    "fullscreen_title": "Vollbild umschalten"
   }
 }

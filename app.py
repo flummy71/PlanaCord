@@ -11,6 +11,7 @@ import geometry as geo
 import gcode_manager as gm
 import settings_manager as sm  # NEU: Verwaltet offene & passwortgeschützte Parameter
 import update_manager as um  # NEU: Prüft & installiert System-, PlanaCord- und Arduino-Updates
+import wifi_manager as wm    # NEU: Verwaltet PlanaCord-WAP & Heim-WLAN-Umschalter
 
 # Direkt beim Programmstart eventuell gespeicherte Werte aus 'user_settings.json' laden
 # und in config.py aktivieren (falls die Datei noch nicht existiert, bleiben die Werkswerte aktiv)
@@ -1266,6 +1267,149 @@ def api_updates_reboot():
         "status": "ok",
         "message": "Raspberry Pi startet jetzt neu (ca. 45 Sekunden warten)...",
         "msg_key": "srv.upd_rebooting"
+    })
+
+# =====================================================================
+# WLAN- & ACCESS-POINT-STEUERUNG (PlanaCord-WAP <-> Heim-WLAN)
+# =====================================================================
+# Endpunkte im Überblick:
+#   - GET  /api/wifi/status    -> Aktueller Modus (WAP/Heim-WLAN), SSID, WLAN- & LAN-IP
+#   - GET  /api/wifi/scan      -> Verfügbare WLAN-Netze in der Umgebung suchen
+#   - POST /api/wifi/save_home -> Heim-WLAN-Zugangsdaten lokal speichern (wifi_config.json)
+#   - POST /api/wifi/switch    -> Verzögertes Umschalten auf 'home' oder 'wap' (im Stillstand!)
+# =====================================================================
+
+wifi_switch_lock = threading.Lock()
+wifi_switching = False
+
+
+def _check_wifi_switch_allowed():
+    """
+    Sicherheitsprüfung vor einem WLAN-Wechsel:
+      1. Staffelstab erforderlich
+      2. Kein laufender G-Code-Auftrag, keine Motorbewegung
+      3. Kein laufendes Update (damit apt/git/Arduino nicht abbrechen!)
+      4. Kein bereits laufender WLAN-Wechsel
+    """
+    err = _check_update_allowed(require_standstill=True)
+    if err:
+        return err
+
+    with wifi_switch_lock:
+        if wifi_switching:
+            return jsonify({
+                "status": "error",
+                "message": "WLAN-Wechsel läuft bereits! Bitte kurz warten.",
+                "msg_key": "srv.wifi_busy"
+            }), 409
+    return None
+
+
+@app.route('/api/wifi/status', methods=['GET'])
+def api_wifi_status():
+    """Liefert den aktuellen Netzwerk-Status (funktioniert auch ohne Staffelstab)."""
+    return jsonify({
+        "status": "ok",
+        "wifi": wm.get_wifi_status(check_online=False)
+    })
+
+
+@app.route('/api/wifi/scan', methods=['GET'])
+def api_wifi_scan():
+    """Sucht verfügbare WLAN-Netze in Reichweite des Raspberry Pi."""
+    res = wm.scan_wifi_networks()
+    return jsonify({
+        "status": "ok" if res["ok"] else "error",
+        "networks": res["networks"],
+        "message": res["error"] or ""
+    })
+
+
+@app.route('/api/wifi/save_home', methods=['POST'])
+def api_wifi_save_home():
+    """Speichert SSID und Passwort des Heim-WLANs lokal in 'wifi_config.json'."""
+    err = require_control()
+    if err:
+        return err
+
+    data = request.json or {}
+    ssid = data.get("ssid", "")
+    password = data.get("password", "")
+
+    res = wm.save_home_wifi_config(ssid, password)
+    if not res["ok"]:
+        return jsonify({"status": "error", "message": res["message"]}), 400
+
+    return jsonify({
+        "status": "ok",
+        "message": res["message"],
+        "msg_key": "srv.wifi_saved",
+        "msg_vars": {"ssid": res["ssid"]},
+        "wifi": wm.get_wifi_status(check_online=False)
+    })
+
+
+@app.route('/api/wifi/switch', methods=['POST'])
+def api_wifi_switch():
+    """
+    Schaltet den Raspberry Pi gezielt zwischen 'wap' (PlanaCord-WAP) und
+    'home' (gespeichertes Heim-WLAN) um.
+
+    WICHTIG: Der eigentliche Wechsel startet im Hintergrund mit 1,5 Sekunden Verzögerung,
+    damit der Browser vorher noch sauber die Antwort und Verbindungs-Hinweise erhält,
+    bevor wlan0 getrennt wird!
+    """
+    global wifi_switching
+
+    err = _check_wifi_switch_allowed()
+    if err:
+        return err
+
+    data = request.json or {}
+    target = str(data.get("target", "")).strip().lower()
+    if target not in ("wap", "home"):
+        return jsonify({"status": "error", "message": "Ungültiges Ziel (erwartet 'wap' oder 'home')."}), 400
+
+    home_cfg = wm.load_home_wifi_config()
+    if target == "home" and (not home_cfg["ssid"] or not home_cfg["password"]):
+        return jsonify({
+            "status": "error",
+            "message": "Noch kein Heim-WLAN gespeichert! Bitte erst SSID und Passwort eintragen.",
+            "msg_key": "srv.wifi_missing_home"
+        }), 400
+
+    with wifi_switch_lock:
+        wifi_switching = True
+
+    def _worker():
+        global wifi_switching
+        try:
+            time.sleep(1.5)  # Zeitpuffer, damit die JSON-Antwort sicher am Browser ankommt
+            if target == "wap":
+                wm.switch_to_wap()
+            else:
+                wm.switch_to_home_wifi()
+        finally:
+            with wifi_switch_lock:
+                wifi_switching = False
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+    if target == "wap":
+        return jsonify({
+            "status": "ok",
+            "target": "wap",
+            "message": f"Schalte auf PlanaCord-WAP '{config.WAP_SSID}' um -> http://{config.WAP_IP}:5000",
+            "msg_key": "srv.wifi_switching_wap",
+            "msg_vars": {"ssid": config.WAP_SSID, "ip": config.WAP_IP}
+        })
+
+    return jsonify({
+        "status": "ok",
+        "target": "home",
+        "message": f"Verbinde mit Heim-WLAN '{home_cfg['ssid']}' (bei Fehler automatischer Rückfall auf PlanaCord-WAP)...",
+        "msg_key": "srv.wifi_switching_home",
+        "msg_vars": {"ssid": home_cfg["ssid"], "wap": config.WAP_SSID}
     })
 
 if __name__ == '__main__':

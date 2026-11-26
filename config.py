@@ -174,3 +174,27 @@ ARDUINO_CLI_BIN = "/usr/local/bin/arduino-cli"
 
 # Hauptzweig auf GitHub, von dem PlanaCord-Updates geladen werden
 GIT_BRANCH = "main"
+
+# --- 16. WLAN-Access-Point (PlanaCord-WAP) & Heim-WLAN ---
+# Name (SSID) und Passwort (mind. 8 Zeichen!) des eigenen PlanaCord-WLANs
+WAP_SSID = "PlanaCord-CNC"
+WAP_PASSWORD = "PlanaCord2026"
+
+# Feste IP-Adresse des Raspberry Pi im eigenen PlanaCord-WLAN
+# (Die Steuerung ist im WAP-Betrieb immer unter http://192.168.4.1:5000 erreichbar)
+WAP_IP = "192.168.4.1"
+
+# WLAN-Kanal im 2,4-GHz-Band (Kanal 6 funktioniert in der Werkstatt auf allen Geräten stabil)
+WAP_CHANNEL = 6
+
+# Interne Profilnamen im Linux-NetworkManager (nmcli)
+WAP_PROFILE_NAME = "PlanaCord-WAP"
+HOME_WIFI_PROFILE_NAME = "PlanaCord-Home"
+
+# Lokale Datei für gespeicherte Heim-WLAN-Zugangsdaten
+# (steht bereits in .gitignore -> wird niemals auf GitHub hochgeladen!)
+WIFI_CONFIG_FILE = "wifi_config.json"
+
+# Wie lange (in Sekunden) versucht der Pi das Heim-WLAN zu erreichen,
+# bevor der Aussperr-Schutz automatisch zurück zum PlanaCord-WAP schaltet?
+WIFI_SWITCH_TIMEOUT_SEC = 25
