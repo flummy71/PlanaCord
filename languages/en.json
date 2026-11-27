@@ -215,7 +215,10 @@
     "wifi_saved": "Home Wi-Fi '{ssid}' saved!",
     "wifi_missing_home": "No home Wi-Fi saved yet! Please enter SSID and password first.",
     "wifi_switching_wap": "Switching to PlanaCord WAP '{ssid}'! Connect your device to '{ssid}' and open http://{ip}:5000",
-    "wifi_switching_home": "Switching to home Wi-Fi '{ssid}'! Connect your device to '{ssid}' (if it fails, the Pi automatically falls back to '{wap}' after ~25 s)."
+    "wifi_switching_home": "Switching to home Wi-Fi '{ssid}'! Connect your device to '{ssid}' (if it fails, the Pi automatically falls back to '{wap}' after ~25 s).",
+    "wifi_deleted": "Saved Home Wi-Fi credentials have been completely deleted!",
+    "wifi_deleted_switching": "Deleting Home Wi-Fi! PlanaCord WAP '{wap}' will start at http://{ip}:5000",
+    "factory_reset_started": "Full factory reset started! The Raspberry Pi is rebooting and will open '{wap}' (http://{ip}:5000). Default hardware password is '{pw}' again."
   },
   "params": {
     "open_title": "⚙️ Operation & Comfort (Open)",
@@ -290,6 +293,12 @@
     "btn_restart_srv": "🔄 Restart service",
     "btn_reboot_pi": "⏻ Reboot Pi",
     "btn_close": "Close",
+    "factory_toggle": "⚠️ Full Factory Reset (Erase all data)",
+    "factory_hint": "Permanently deletes all parameters, workspaces, uploaded G-Code files, Home Wi-Fi credentials and resets the hardware password to factory default (1234).",
+    "factory_pw_placeholder": "Hardware password to confirm",
+    "btn_factory_execute": "⚠️ Reset EVERYTHING to factory defaults",
+    "confirm_factory_1": "WARNING – FULL FACTORY RESET:\n\nThis will permanently delete:\n• All operating & hardware parameters\n• Your custom hardware password (back to 1234)\n• All saved workspaces\n• All uploaded G-Code files\n• Saved Home Wi-Fi & update status\n\nDo you really want to continue?",
+    "confirm_factory_2": "FINAL CONFIRMATION:\n\nAll personal data on the Raspberry Pi will be permanently erased NOW and the Pi will reboot into PlanaCord WAP. Execute now?",
     "confirm_sys": "Install {count} Raspberry Pi system updates now?\n\nThis may take several minutes. Do not power off the Raspberry Pi!",
     "confirm_pi": "Download the PlanaCord update from GitHub now?\n\nYour personal settings (user_settings.json, workspaces.json, and G_Code) will remain untouched.",
     "confirm_ard": "SAFETY CHECK – FLASH ARDUINO:\n\n1. Is the machine at a complete standstill?\n2. Is the tool (router / laser) powered off?\n\nUSB will briefly disconnect and the Arduino will reboot. Continue now?",
@@ -314,6 +323,8 @@
     "ssid_placeholder": "Wi-Fi Name (SSID)",
     "pw_placeholder": "Wi-Fi Password (blank = keep current)",
     "btn_save_home": "💾 Save Home Wi-Fi",
+    "btn_delete_home": "🗑️ Delete Home Wi-Fi",
+    "confirm_delete_home": "Really delete the saved credentials for Home Wi-Fi \"{ssid}\"?\n\n(If the Pi is currently connected to it, it will immediately switch back to PlanaCord WAP.)",
     "confirm_to_home": "Switch to Home Wi-Fi \"{ssid}\"?\n\nThe PlanaCord WAP connection will drop. Connect your phone/laptop to \"{ssid}\" afterwards.\n\n(If the password is wrong or the router is out of range, the Pi will automatically fall back to PlanaCord WAP after ~25 seconds.)",
     "confirm_to_wap": "Switch back to PlanaCord WAP \"{wap}\"?\n\nHome Wi-Fi will disconnect. Connect your phone/laptop to \"{wap}\" and open:\nhttp://{ip}:5000",
     "fullscreen_title": "Toggle Fullscreen"

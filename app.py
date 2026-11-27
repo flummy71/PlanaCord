@@ -12,6 +12,7 @@ import gcode_manager as gm
 import settings_manager as sm  # NEU: Verwaltet offene & passwortgeschützte Parameter
 import update_manager as um  # NEU: Prüft & installiert System-, PlanaCord- und Arduino-Updates
 import wifi_manager as wm    # NEU: Verwaltet PlanaCord-WAP & Heim-WLAN-Umschalter
+import factory_reset as fr   # NEU: Zentrale Funktion für den kompletten Werks-Reset
 
 # Direkt beim Programmstart eventuell gespeicherte Werte aus 'user_settings.json' laden
 # und in config.py aktivieren (falls die Datei noch nicht existiert, bleiben die Werkswerte aktiv)
@@ -1410,6 +1411,86 @@ def api_wifi_switch():
         "message": f"Verbinde mit Heim-WLAN '{home_cfg['ssid']}' (bei Fehler automatischer Rückfall auf PlanaCord-WAP)...",
         "msg_key": "srv.wifi_switching_home",
         "msg_vars": {"ssid": home_cfg["ssid"], "wap": config.WAP_SSID}
+    })
+
+@app.route('/api/wifi/delete_home', methods=['POST'])
+def api_wifi_delete_home():
+    """
+    Löscht die gespeicherten Heim-WLAN-Daten ('wifi_config.json' + Profil 'PlanaCord-Home').
+    Falls der Raspberry Pi gerade über 'PlanaCord-Home' verbunden ist, schaltet er
+    mit 1,5 s Verzögerung automatisch zurück aufs PlanaCord-WAP.
+    """
+    err = _check_wifi_switch_allowed()
+    if err:
+        return err
+
+    st = wm.get_wifi_status(check_online=False)
+    on_home_profile = (st.get("active_profile") == wm.HOME_PROFILE)
+
+    if on_home_profile:
+        def _worker():
+            time.sleep(1.5)
+            wm.delete_home_wifi(switch_back_if_active=True)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return jsonify({
+            "status": "ok",
+            "switching_to_wap": True,
+            "message": f"Heim-WLAN wird gelöscht und PlanaCord-WAP '{config.WAP_SSID}' aktiviert...",
+            "msg_key": "srv.wifi_deleted_switching",
+            "msg_vars": {"wap": config.WAP_SSID, "ip": config.WAP_IP}
+        })
+
+    res = wm.delete_home_wifi(switch_back_if_active=False)
+    if not res["ok"]:
+        return jsonify({"status": "error", "message": res["message"]}), 500
+
+    return jsonify({
+        "status": "ok",
+        "switching_to_wap": False,
+        "message": res["message"],
+        "msg_key": "srv.wifi_deleted",
+        "wifi": wm.get_wifi_status(check_online=False)
+    })
+
+
+@app.route('/api/system/factory_reset', methods=['POST'])
+def api_system_factory_reset():
+    """
+    KOMPLETTER WERKS-RESET (nur im Stillstand + nur mit gültigem Hardware-Passwort!):
+    Löscht alle persönlichen Parameter, Passwörter, Arbeitsplätze, G-Code-Dateien,
+    Update-Status und Heim-WLAN-Daten und startet den Raspberry Pi im PlanaCord-WAP neu.
+    """
+    err = _check_wifi_switch_allowed()
+    if err:
+        return err
+
+    data = request.json or {}
+    password = data.get("password", "")
+    if not sm.verify_password(password):
+        return jsonify({
+            "status": "error",
+            "message": "Falsches Hardware-Passwort! Werks-Reset abgebrochen.",
+            "msg_key": "srv.hw_wrong_pw"
+        }), 403
+
+    def _worker():
+        time.sleep(1.5)  # Zeitpuffer, damit die Bestätigung sicher am Browser ankommt
+        fr.perform_full_factory_reset(prepare_wap=True, reboot=True)
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return jsonify({
+        "status": "ok",
+        "message": (
+            f"Kompletter Werks-Reset läuft! Der Raspberry Pi startet neu und öffnet danach "
+            f"'{config.WAP_SSID}' (http://{config.WAP_IP}:5000). Standard-Hardware-Passwort: {config.DEFAULT_HARDWARE_PASSWORD}"
+        ),
+        "msg_key": "srv.factory_reset_started",
+        "msg_vars": {
+            "wap": config.WAP_SSID,
+            "ip": config.WAP_IP,
+            "pw": config.DEFAULT_HARDWARE_PASSWORD
+        }
     })
 
 if __name__ == '__main__':

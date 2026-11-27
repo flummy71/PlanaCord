@@ -1,5 +1,6 @@
 import os
 import json
+import hashlib
 import socket
 import subprocess
 import time
@@ -13,15 +14,13 @@ import config
 #        - Modus: "wap" (eigenes PlanaCord-WLAN), "home" (Heim-WLAN) oder "offline"
 #        - Aktive SSID, aktuelle WLAN-IP (wlan0), optionale LAN-IP (eth0)
 #   2. Verfügbare WLAN-Netze in der Umgebung scannen (für einfache Auswahl im Menü).
-#   3. Heim-WLAN-Zugangsdaten (SSID & Passwort) lokal in 'wifi_config.json' speichern
-#      (steht in .gitignore -> bleibt privat auf dem Raspberry Pi!).
-#   4. Eigenes PlanaCord-WAP als NetworkManager-Profil anlegen/aktualisieren:
-#        - Feste IP (Standard: 192.168.4.1/24), WPA2 (AES/CCMP) für Android & iPhone
-#        - Hohe Autoconnect-Priorität (100), damit der Pi nach jedem Neustart
-#          immer zuerst sein eigenes PlanaCord-WAP startet (auch bei Netplan!).
-#   5. Sicherer Umschalter zum Heim-WLAN mit Aussperr-Schutz (Auto-Fallback):
-#        - Klappt die Verbindung zum Heim-WLAN nicht innerhalb von ~25 Sekunden,
-#          schaltet der Pi automatisch zurück auf das eigene PlanaCord-WAP!
+#   3. Heim-WLAN-Zugangsdaten lokal in 'wifi_config.json' speichern:
+#        - Das Passwort wird NICHT im Klartext gespeichert, sondern direkt als
+#          64-stelliger WPA2-PMK-Hex-Schlüssel (PBKDF2-SHA1, 4096 Runden) berechnet!
+#        - Steht in .gitignore -> landet niemals auf GitHub.
+#   4. Gespeichertes Heim-WLAN sauber löschen (Datei + NetworkManager-Profil).
+#   5. Eigenes PlanaCord-WAP anlegen & sicher zwischen WAP <-> Heim-WLAN umschalten
+#      inklusive Aussperr-Schutz (Auto-Fallback auf PlanaCord-WAP nach ~25 s).
 # =====================================================================
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +38,7 @@ LAN_IFACE = "eth0"
 
 
 # ---------------------------------------------------------------------
-# 1. HILFSFUNKTIONEN FÜR NMCLI & LOKALE KONFIGURATIONSDATEI
+# 1. HILFSFUNKTIONEN FÜR NMCLI, WPA2-PMK-HASH & KONFIGURATIONSDATEI
 # ---------------------------------------------------------------------
 def _run_nmcli(args, use_sudo=False, timeout=30):
     """Führt einen 'nmcli'-Befehl sicher aus und liefert ein Ergebnis-Dictionary zurück."""
@@ -88,20 +87,44 @@ def _split_nmcli_line(line):
     return parts
 
 
+def _compute_wpa_pmk_hex(ssid, password):
+    """
+    Berechnet aus WLAN-Name (SSID) und Klartext-Passwort den standardisierten
+    64-stelligen WPA2-Schlüssel (PMK via PBKDF2-HMAC-SHA1, 4096 Runden, 32 Byte).
+    Vorteil: Das echte Klartext-Passwort muss weder in 'wifi_config.json' noch
+    im NetworkManager gespeichert werden und lässt sich daraus nicht zurückrechnen!
+    """
+    dk = hashlib.pbkdf2_hmac(
+        "sha1",
+        password.encode("utf-8"),
+        ssid.encode("utf-8"),
+        4096,
+        32
+    )
+    return dk.hex()
+
+
 def load_home_wifi_config():
     """
-    Lädt die gespeicherten Heim-WLAN-Zugangsdaten aus 'wifi_config.json'.
-    Gibt immer ein Dictionary mit 'ssid' und 'password' zurück.
+    Lädt die gespeicherten Heim-WLAN-Daten aus 'wifi_config.json'.
+    Gibt ein Dictionary mit 'ssid' und 'psk_hex' zurück.
+    (Falls noch eine ältere Datei mit Klartext-'password' vorliegt, wird sie
+    automatisch im Arbeitsspeicher als PMK-Hash interpretiert.)
     """
-    data = {"ssid": "", "password": ""}
+    data = {"ssid": "", "psk_hex": ""}
     if not os.path.isfile(WIFI_CONFIG_PATH):
         return data
     try:
         with open(WIFI_CONFIG_PATH, "r", encoding="utf-8") as f:
             loaded = json.load(f)
         if isinstance(loaded, dict):
-            data["ssid"] = str(loaded.get("ssid", "")).strip()
-            data["password"] = str(loaded.get("password", ""))
+            ssid = str(loaded.get("ssid", "")).strip()
+            psk_hex = str(loaded.get("psk_hex", "")).strip()
+            # Abwärtskompatibilität zu einer früheren Klartext-wifi_config.json
+            if not psk_hex and ssid and loaded.get("password"):
+                psk_hex = _compute_wpa_pmk_hex(ssid, str(loaded["password"]))
+            data["ssid"] = ssid
+            data["psk_hex"] = psk_hex
     except Exception as e:
         print(f"[WLAN WARNUNG] Konnte {WIFI_CONFIG_PATH} nicht lesen: {e}")
     return data
@@ -109,7 +132,7 @@ def load_home_wifi_config():
 
 def save_home_wifi_config(ssid, password=None):
     """
-    Speichert SSID und (falls neu angegeben) Passwort des Heim-WLANs in 'wifi_config.json'.
+    Speichert SSID und den 64-stelligen WPA2-PMK-Hash des Heim-WLANs in 'wifi_config.json'.
     Setzt Dateirechte auf 600 (nur für den Benutzer 'maker' lesbar).
     """
     ssid_clean = str(ssid or "").strip()
@@ -117,19 +140,25 @@ def save_home_wifi_config(ssid, password=None):
         return {"ok": False, "message": "Bitte einen WLAN-Namen (SSID) eingeben!"}
 
     current = load_home_wifi_config()
-    # Wenn das Passwort-Feld leer gelassen wurde, bestehendes Passwort für dieselbe SSID behalten
+
+    # Wenn das Passwortfeld leer gelassen wurde, darf der bestehende PMK-Hash NUR
+    # bei identischer SSID behalten werden (da die SSID Teil des Hashs ist!)
     if password is None or password == "":
-        if ssid_clean == current["ssid"] and current["password"]:
-            final_pw = current["password"]
+        if ssid_clean == current["ssid"] and current["psk_hex"]:
+            final_psk_hex = current["psk_hex"]
         else:
             return {"ok": False, "message": "Bitte das WLAN-Passwort eingeben!"}
     else:
-        final_pw = str(password)
+        pw_str = str(password)
+        if len(pw_str) < 8 or len(pw_str) > 63:
+            return {"ok": False, "message": "Ein WPA2-WLAN-Passwort muss zwischen 8 und 63 Zeichen lang sein!"}
+        final_psk_hex = _compute_wpa_pmk_hex(ssid_clean, pw_str)
 
-    if len(final_pw) < 8:
-        return {"ok": False, "message": "Ein WPA2-WLAN-Passwort muss mindestens 8 Zeichen lang sein!"}
-
-    payload = {"ssid": ssid_clean, "password": final_pw}
+    # Ausschließlich SSID und PMK-Hash speichern – KEIN Klartext-Passwort auf der SD-Karte!
+    payload = {
+        "ssid": ssid_clean,
+        "psk_hex": final_psk_hex
+    }
     with open(WIFI_CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)
     try:
@@ -137,7 +166,47 @@ def save_home_wifi_config(ssid, password=None):
     except OSError:
         pass
 
-    return {"ok": True, "ssid": ssid_clean, "message": f"Heim-WLAN '{ssid_clean}' gespeichert!"}
+    return {"ok": True, "ssid": ssid_clean, "message": f"Heim-WLAN '{ssid_clean}' sicher (als Hash) gespeichert!"}
+
+
+def delete_home_wifi(switch_back_if_active=True):
+    """
+    Löscht die gespeicherten Heim-WLAN-Daten vollständig von der SD-Karte:
+      1. Entfernt die lokale Datei 'wifi_config.json'.
+      2. Entfernt das NetworkManager-Profil 'PlanaCord-Home' (falls vorhanden).
+      3. Falls wlan0 aktuell über 'PlanaCord-Home' verbunden war und
+         switch_back_if_active=True ist, wird sofort zurück auf 'PlanaCord-WAP' geschaltet.
+    """
+    active_profile, _, _ = _get_active_wifi_connection()
+    was_on_home_profile = (active_profile == HOME_PROFILE)
+
+    # 1. Lokale Konfigurationsdatei löschen
+    if os.path.isfile(WIFI_CONFIG_PATH):
+        try:
+            os.remove(WIFI_CONFIG_PATH)
+        except OSError as e:
+            return {"ok": False, "message": f"Konnte {WIFI_CONFIG_PATH} nicht löschen: {e}"}
+
+    # 2. NetworkManager-Profil 'PlanaCord-Home' entfernen
+    if _profile_exists(HOME_PROFILE):
+        del_res = _run_nmcli(["con", "delete", HOME_PROFILE], use_sudo=True, timeout=20)
+        if not del_res["ok"]:
+            return {"ok": False, "message": f"Konnte Profil '{HOME_PROFILE}' nicht entfernen: {del_res['stderr']}"}
+
+    # 3. Nur dann automatisch aufs WAP wechseln, wenn wir gerade exakt über PlanaCord-Home verbunden waren
+    if was_on_home_profile and switch_back_if_active:
+        switch_to_wap()
+        return {
+            "ok": True,
+            "switched_to_wap": True,
+            "message": f"Heim-WLAN gelöscht! PlanaCord-WAP '{WAP_SSID}' wurde wieder aktiviert."
+        }
+
+    return {
+        "ok": True,
+        "switched_to_wap": False,
+        "message": "Gespeicherte Heim-WLAN-Daten wurden vollständig gelöscht!"
+    }
 
 
 # ---------------------------------------------------------------------
@@ -148,13 +217,12 @@ def _get_iface_ip(iface):
     res = _run_nmcli(["-g", "IP4.ADDRESS", "device", "show", iface], use_sudo=False, timeout=8)
     if not res["ok"] or not res["stdout"]:
         return None
-    # Format ist z.B. "192.168.178.42/24" -> Teil vor dem '/' nehmen
     first_line = res["stdout"].splitlines()[0].strip()
     return first_line.split("/")[0] if first_line else None
 
 
 def _get_active_wifi_connection():
-    """Ermittelt Profilname und SSID der aktuell auf wlan0 aktiven Verbindung."""
+    """Ermittelt Profilname, SSID und Modus der aktuell auf wlan0 aktiven Verbindung."""
     res = _run_nmcli(["-t", "-f", "NAME,TYPE,DEVICE", "con", "show", "--active"], use_sudo=False, timeout=8)
     active_profile = None
     if res["ok"]:
@@ -167,7 +235,6 @@ def _get_active_wifi_connection():
     active_ssid = None
     active_mode = None
     if active_profile:
-        # Exakte SSID und Betriebsart (infrastructure vs. ap) direkt aus dem Profil lesen
         res_info = _run_nmcli(
             ["-g", "802-11-wireless.ssid,802-11-wireless.mode", "con", "show", active_profile],
             use_sudo=False,
@@ -202,15 +269,7 @@ def has_internet_quick(timeout=2.0):
 
 
 def get_wifi_status(check_online=False):
-    """
-    Liefert den kompletten Netzwerk-Status für die Weboberfläche:
-      - mode:            "wap" (eigenes PlanaCord-WLAN), "home" (Heim-WLAN) oder "offline"
-      - active_profile:  Name des aktiven NetworkManager-Profils
-      - active_ssid:     Aktueller WLAN-Name
-      - wifi_ip / lan_ip: Aktuelle IP-Adressen auf wlan0 und eth0
-      - wap_ssid / wap_ip / wap_configured: Daten des eigenen PlanaCord-WAP
-      - home_ssid / home_has_password: Gespeichertes Heim-WLAN (ohne Klartext-Passwort!)
-    """
+    """Liefert den kompletten Netzwerk-Status für die Weboberfläche (ohne Passwort/Hash!)."""
     profile, ssid, nm_mode = _get_active_wifi_connection()
     wifi_ip = _get_iface_ip(WIFI_IFACE)
     lan_ip = _get_iface_ip(LAN_IFACE)
@@ -233,7 +292,7 @@ def get_wifi_status(check_online=False):
         "wap_ip": WAP_IP,
         "wap_configured": _profile_exists(WAP_PROFILE),
         "home_ssid": home_cfg["ssid"],
-        "home_has_password": bool(home_cfg["password"])
+        "home_has_password": bool(home_cfg["psk_hex"])
     }
     if check_online:
         result["online"] = has_internet_quick()
@@ -247,12 +306,10 @@ def scan_wifi_networks():
     damit eine kurzzeitige Scan-Sperre des Raspberry-Pi-WLAN-Chips nicht zu einer
     leeren Liste führt.
     """
-    # Schritt 1: Neuen Scan anstoßen (Fehler ignorieren, falls NM gerade erst gescannt hat)
     rescan = _run_nmcli(["dev", "wifi", "rescan"], use_sudo=True, timeout=15)
     if rescan["ok"]:
-        time.sleep(1.5)  # Kurz warten, bis der WLAN-Chip frische Ergebnisse gesammelt hat
+        time.sleep(1.5)
 
-    # Schritt 2: Gefundene Netze auslesen (mit --rescan no bricht nmcli nie wegen Sperre ab)
     res = _run_nmcli(
         ["-t", "-f", "SSID,SIGNAL,SECURITY", "dev", "wifi", "list", "--rescan", "no"],
         use_sudo=True,
@@ -274,26 +331,18 @@ def scan_wifi_networks():
         except ValueError:
             signal = 0
         sec = parts[2].strip() or "Offen"
-        # Bei doppelten SSIDs (z.B. 2,4 + 5 GHz / Mesh-Repeater) das stärkste Signal behalten
         if ssid not in by_ssid or signal > by_ssid[ssid]["signal"]:
             by_ssid[ssid] = {"ssid": ssid, "signal": signal, "security": sec}
 
     networks = sorted(by_ssid.values(), key=lambda x: x["signal"], reverse=True)
     return {"ok": True, "networks": networks[:20], "error": None}
 
+
 # ---------------------------------------------------------------------
 # 3. PROFIL-VERWALTUNG & SICHERES UMSCHALTEN (WAP <-> HEIM-WLAN)
 # ---------------------------------------------------------------------
 def ensure_wap_profile(autoconnect=True):
-    """
-    Legt das NetworkManager-Profil 'PlanaCord-WAP' an oder aktualisiert es.
-    WICHTIG: Aktiviert das Profil noch NICHT – deine aktuelle Verbindung bleibt erhalten!
-
-    Einstellungen:
-      - Feste IPv4-Adresse (z.B. 192.168.4.1/24) mit eingebautem DHCP ('ipv4.method shared')
-      - WPA2-PSK (RSN + AES/CCMP) für maximale Kompatibilität mit Android, iPhone & Windows
-      - Autoconnect-Priorität 100 (gewinnt beim Systemstart immer gegen Netplan-Heimnetze!)
-    """
+    """Legt das NetworkManager-Profil 'PlanaCord-WAP' an oder aktualisiert es (aktiviert es noch nicht)."""
     if len(WAP_PASSWORD) < 8:
         return {"ok": False, "message": "WAP_PASSWORD in config.py muss mindestens 8 Zeichen haben!"}
 
@@ -344,9 +393,9 @@ def ensure_wap_profile(autoconnect=True):
     }
 
 
-def _ensure_home_profile(ssid, password):
+def _ensure_home_profile(ssid, psk_hex):
     """
-    Legt das manuelle Heim-WLAN-Profil 'PlanaCord-Home' an oder aktualisiert es.
+    Legt das manuelle Heim-WLAN-Profil 'PlanaCord-Home' mit dem 64-stelligen PMK-Hash an.
     WICHTIG: 'connection.autoconnect' steht bewusst auf 'no', damit der Raspberry Pi
     nach einem Neustart IMMER in sein eigenes PlanaCord-WAP zurückkehrt!
     """
@@ -375,7 +424,7 @@ def _ensure_home_profile(ssid, password):
             "802-11-wireless.mode", "infrastructure",
             "802-11-wireless.powersave", "2",
             "802-11-wireless-security.key-mgmt", "wpa-psk",
-            "802-11-wireless-security.psk", password,
+            "802-11-wireless-security.psk", psk_hex,
             "ipv4.method", "auto",
             "ipv6.method", "auto"
         ],
@@ -416,16 +465,15 @@ def switch_to_home_wifi():
       kehrt der Raspberry Pi automatisch ins 'PlanaCord-WAP' zurück!
     """
     cfg = load_home_wifi_config()
-    if not cfg["ssid"] or not cfg["password"]:
+    if not cfg["ssid"] or not cfg["psk_hex"]:
         return {
             "ok": False,
             "message": "Noch kein Heim-WLAN gespeichert! Bitte erst SSID und Passwort eintragen."
         }
 
-    # Sicherstellen, dass das WAP-Profil als Rettungs-Fallback existiert
     ensure_wap_profile(autoconnect=True)
 
-    prep = _ensure_home_profile(cfg["ssid"], cfg["password"])
+    prep = _ensure_home_profile(cfg["ssid"], cfg["psk_hex"])
     if not prep["ok"]:
         return prep
 
@@ -433,7 +481,6 @@ def switch_to_home_wifi():
     up = _run_nmcli(["-w", str(SWITCH_TIMEOUT), "con", "up", HOME_PROFILE], use_sudo=True, timeout=SWITCH_TIMEOUT + 10)
 
     if up["ok"]:
-        # Kurz warten, bis der Router per DHCP eine IP-Adresse zugewiesen hat
         time.sleep(2.0)
         new_ip = _get_iface_ip(WIFI_IFACE)
         print(f"[WLAN] Erfolgreich mit Heim-WLAN '{cfg['ssid']}' verbunden! IP: {new_ip}")
@@ -445,7 +492,6 @@ def switch_to_home_wifi():
             "message": f"Mit Heim-WLAN '{cfg['ssid']}' verbunden (IP: {new_ip or 'unbekannt'})."
         }
 
-    # --- AUSSPERR-SCHUTZ: Verbindung fehlgeschlagen -> sofort zurück zum PlanaCord-WAP! ---
     print(f"[WLAN WARNUNG] Heim-WLAN '{cfg['ssid']}' fehlgeschlagen ({up['stderr']}) -> Fallback auf PlanaCord-WAP!")
     _run_nmcli(["con", "up", WAP_PROFILE], use_sudo=True, timeout=25)
     return {
@@ -458,20 +504,6 @@ def switch_to_home_wifi():
     }
 
 
-# =====================================================================
-# SELBSTTEST (starten mit: python3 wifi_manager.py)
-# Rein lesend – trennt dein aktuelles Heim-WLAN NICHT!
-# =====================================================================
 if __name__ == "__main__":
-    print("=== SELBSTTEST wifi_manager.py (rein lesend – WLAN bleibt aktiv) ===")
-    st = get_wifi_status(check_online=True)
-    print("Aktueller Status:", json.dumps(st, indent=2, ensure_ascii=False))
-
-    print("\n--- Suche verfügbare WLAN-Netze in der Umgebung ---")
-    scan = scan_wifi_networks()
-    if scan["ok"]:
-        for net in scan["networks"][:8]:
-            print(f"  - {net['ssid']:25s} | Signal: {net['signal']:3d}% | Sicherheit: {net['security']}")
-    else:
-        print("Scan-Hinweis:", scan["error"])
-    print("=== SELBSTTEST ABGESCHLOSSEN ===")
+    print("=== SELBSTTEST wifi_manager.py (rein lesend) ===")
+    print(json.dumps(get_wifi_status(check_online=True), indent=2, ensure_ascii=False))

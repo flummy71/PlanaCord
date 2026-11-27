@@ -215,7 +215,10 @@
     "wifi_saved": "Heim-WLAN '{ssid}' gespeichert!",
     "wifi_missing_home": "Noch kein Heim-WLAN gespeichert! Bitte erst SSID und Passwort eintragen.",
     "wifi_switching_wap": "Schalte auf PlanaCord-WAP '{ssid}' um! Verbinde dein Gerät mit '{ssid}' und öffne http://{ip}:5000",
-    "wifi_switching_home": "Schalte auf Heim-WLAN '{ssid}' um! Verbinde dein Gerät mit '{ssid}' (bei Fehler kehrt der Pi nach ca. 25 s automatisch zu '{wap}' zurück)."
+    "wifi_switching_home": "Schalte auf Heim-WLAN '{ssid}' um! Verbinde dein Gerät mit '{ssid}' (bei Fehler kehrt der Pi nach ca. 25 s automatisch zu '{wap}' zurück).",
+    "wifi_deleted": "Gespeicherte Heim-WLAN-Daten wurden vollständig gelöscht!",
+    "wifi_deleted_switching": "Heim-WLAN wird gelöscht! PlanaCord-WAP '{wap}' startet gleich unter http://{ip}:5000",
+    "factory_reset_started": "Kompletter Werks-Reset gestartet! Der Raspberry Pi startet neu und öffnet danach '{wap}' (http://{ip}:5000). Start-Passwort ist wieder '{pw}'."
   },
   "params": {
     "open_title": "⚙️ Betrieb & Komfort (Offen)",
@@ -290,6 +293,12 @@
     "btn_restart_srv": "🔄 Dienst neu starten",
     "btn_reboot_pi": "⏻ Pi neu starten",
     "btn_close": "Schließen",
+    "factory_toggle": "⚠️ Kompletter Werks-Reset (Alle Daten löschen)",
+    "factory_hint": "Löscht dauerhaft alle Parameter, Arbeitsplätze, hochgeladene G-Codes, Heim-WLAN-Daten und setzt das Hardware-Passwort auf Werkseinstellung (1234) zurück.",
+    "factory_pw_placeholder": "Hardware-Passwort zur Bestätigung",
+    "btn_factory_execute": "⚠️ ALLES auf Werkseinstellung zurücksetzen",
+    "confirm_factory_1": "WARNUNG – KOMPLETTER WERKS-RESET:\n\nEs werden unwiderruflich gelöscht:\n• Alle Betriebs- & Hardware-Parameter\n• Dein eigenes Hardware-Passwort (wieder 1234)\n• Alle gespeicherten Arbeitsplätze (workspaces)\n• Alle hochgeladenen G-Code-Dateien\n• Gespeichertes Heim-WLAN & Update-Status\n\nMöchtest du wirklich fortfahren?",
+    "confirm_factory_2": "LETZTE SICHERHEITSABFRAGE:\n\nAlle persönlichen Daten auf dem Raspberry Pi werden JETZT endgültig gelöscht und der Pi startet im PlanaCord-WAP neu. Wirklich ausführen?",
     "confirm_sys": "Möchtest du jetzt die {count} Raspberry Pi System-Updates installieren?\n\nDer Vorgang kann einige Minuten dauern. Bitte schalte den Raspberry Pi währenddessen nicht aus!",
     "confirm_pi": "Möchtest du jetzt das PlanaCord-Update von GitHub laden?\n\nDeine persönlichen Einstellungen (user_settings.json, workspaces.json und G_Code) bleiben erhalten.",
     "confirm_ard": "SICHERHEITSABFRAGE – ARDUINO FLASHEN:\n\n1. Steht die Maschine im absoluten Stillstand?\n2. Ist das Werkzeug (Fräse / Laser) ausgeschaltet?\n\nWährend des Flashens wird die USB-Verbindung kurz getrennt und der Arduino startet neu. Jetzt fortfahren?",
@@ -314,6 +323,8 @@
     "ssid_placeholder": "WLAN-Name (SSID)",
     "pw_placeholder": "WLAN-Passwort (leer = altes behalten)",
     "btn_save_home": "💾 Heim-WLAN speichern",
+    "btn_delete_home": "🗑️ Heim-WLAN löschen",
+    "confirm_delete_home": "Möchtest du die gespeicherten Zugangsdaten für das Heim-WLAN \"{ssid}\" wirklich löschen?\n\n(Falls der Pi gerade mit diesem Heim-WLAN verbunden ist, schaltet er sofort zurück auf das PlanaCord-WAP.)",
     "confirm_to_home": "Auf das Heim-WLAN \"{ssid}\" umschalten?\n\nDie Verbindung zum PlanaCord-WAP wird dabei getrennt. Verbinde dein Handy/Laptop anschließend ebenfalls mit \"{ssid}\".\n\n(Falls das Passwort falsch ist oder das Netz nicht erreichbar ist, schaltet der Pi nach ca. 25 Sekunden automatisch zurück ins PlanaCord-WAP.)",
     "confirm_to_wap": "Zurück zum eigenen PlanaCord-WLAN \"{wap}\" schalten?\n\nDie Verbindung zum Heim-WLAN wird getrennt. Verbinde dein Handy/Laptop danach mit \"{wap}\" und öffne:\nhttp://{ip}:5000",
     "fullscreen_title": "Vollbild umschalten"

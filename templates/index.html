@@ -1093,9 +1093,14 @@
                 </div>
                 <input type="text" id="wifi-home-ssid" data-i18n-placeholder="wifi.ssid_placeholder" placeholder="WLAN-Name (SSID)">
                 <input type="password" id="wifi-home-pw" data-i18n-placeholder="wifi.pw_placeholder" placeholder="WLAN-Passwort (leer = altes behalten)">
-                <button class="btn-success" style="padding:7px;" onclick="saveHomeWifi()" data-i18n="wifi.btn_save_home">
-                    💾 Heim-WLAN speichern
-                </button>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                    <button class="btn-success" style="padding:7px;" onclick="saveHomeWifi()" data-i18n="wifi.btn_save_home">
+                        💾 Heim-WLAN speichern
+                    </button>
+                    <button id="btn-wifi-delete" class="btn-danger-outline" style="padding:7px;" onclick="deleteHomeWifi()" disabled data-i18n="wifi.btn_delete_home">
+                        🗑️ Heim-WLAN löschen
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -1151,6 +1156,24 @@
             <button id="btn-upd-ard" class="btn-warn" style="padding:7px;" onclick="flashArduinoUpdate()" data-i18n="upd.btn_reflash_ard">
                 ⚡ Arduino neu flashen
             </button>
+        </div>
+
+<!-- BEREICH 4: Kompletter Werks-Reset (eingeklappt, geschützt durch Hardware-Passwort) -->
+        <div class="upd-card" style="border-color: var(--color-err);">
+            <button class="btn-danger-outline" style="padding:6px 8px; font-size:0.8rem;" onclick="toggleFactoryResetBox()" data-i18n="upd.factory_toggle">
+                ⚠️ Kompletter Werks-Reset (Alle Daten löschen)
+            </button>
+            <div id="factory-reset-box" class="wifi-setup-box">
+                <div class="upd-meta" style="color:var(--color-err);" data-i18n="upd.factory_hint">
+                    Löscht dauerhaft alle Parameter, Arbeitsplätze, hochgeladene G-Codes, Heim-WLAN-Daten und setzt das Hardware-Passwort auf Werkseinstellung (1234) zurück.
+                </div>
+                <input type="password" id="factory-reset-pw"
+                       data-i18n-placeholder="upd.factory_pw_placeholder"
+                       placeholder="Hardware-Passwort zur Bestätigung">
+                <button class="btn-danger-solid" style="padding:7px;" onclick="executeFullFactoryReset()" data-i18n="upd.btn_factory_execute">
+                    ⚠️ ALLES auf Werkseinstellung zurücksetzen
+                </button>
+            </div>
         </div>
 
         <!-- Wartungs-Buttons: Dienst neu starten / Raspberry Pi neu starten -->
@@ -3036,6 +3059,12 @@
         const wifiPw = document.getElementById('wifi-home-pw');
         if (wifiPw) wifiPw.value = '';
 
+        // Werks-Reset-Bereich wieder einklappen & Passwortfeld leeren
+        const frBox = document.getElementById('factory-reset-box');
+        if (frBox) frBox.classList.remove('visible');
+        const frPw = document.getElementById('factory-reset-pw');
+        if (frPw) frPw.value = '';
+
         // Falls Update- oder WLAN-Aktionen die Statuszeile unter X/Y beschrieben haben -> wieder auf "Bereit."
         if (updateWroteHeaderStatus) {
             updateWroteHeaderStatus = false;
@@ -3437,6 +3466,10 @@
                 : t('wifi.no_home_saved');
         }
 
+// Lösch-Button nur freigeben, wenn tatsächlich ein Heim-WLAN gespeichert ist
+        const btnDelWifi = document.getElementById('btn-wifi-delete');
+        if (btnDelWifi) btnDelWifi.disabled = !w.home_ssid;
+
         // SSID-Feld nur vorbefüllen, wenn der Benutzer gerade nichts anderes eingetippt hat
         if (ssidInput && !ssidInput.value && w.home_ssid) {
             ssidInput.value = w.home_ssid;
@@ -3562,6 +3595,63 @@
         const data = await res.json();
         updateWroteHeaderStatus = true;
         setServerStatus(data);
+        alert(formatServerMessage(data));
+    }
+
+// Button: Gespeicherte Heim-WLAN-Daten löschen (Datei + NetworkManager-Profil)
+    async function deleteHomeWifi() {
+        const ssid = (lastWifiStatus && lastWifiStatus.home_ssid) ? lastWifiStatus.home_ssid : '';
+        if (!ssid) return;
+        if (!confirm(t('wifi.confirm_delete_home', {ssid: ssid}))) return;
+
+        const res = await apiFetch('/api/wifi/delete_home', {method: 'POST'});
+        const data = await res.json();
+        updateWroteHeaderStatus = true;
+        setServerStatus(data);
+
+        if (data.status === 'ok') {
+            const ssidEl = document.getElementById('wifi-home-ssid');
+            const pwEl = document.getElementById('wifi-home-pw');
+            if (ssidEl) ssidEl.value = '';
+            if (pwEl) pwEl.value = '';
+            if (data.wifi) {
+                lastWifiStatus = data.wifi;
+                renderWifiUI(lastWifiStatus);
+            }
+        }
+        alert(formatServerMessage(data));
+    }
+
+    // Klappbereich für den kompletten Werks-Reset ein-/ausblenden
+    function toggleFactoryResetBox() {
+        const box = document.getElementById('factory-reset-box');
+        if (box) box.classList.toggle('visible');
+    }
+
+    // Button: Kompletter Werks-Reset (erfordert Hardware-Passwort + doppelte Sicherheitsabfrage!)
+    async function executeFullFactoryReset() {
+        const pwInput = document.getElementById('factory-reset-pw');
+        const password = pwInput ? pwInput.value : '';
+        if (!password) {
+            alert(t('params.pw_placeholder'));
+            if (pwInput) pwInput.focus();
+            return;
+        }
+
+        // Zweistufige Sicherheitsabfrage vor dem endgültigen Löschen
+        if (!confirm(t('upd.confirm_factory_1'))) return;
+        if (!confirm(t('upd.confirm_factory_2'))) return;
+
+        const res = await apiFetch('/api/system/factory_reset', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({password: password})
+        });
+        const data = await res.json();
+        updateWroteHeaderStatus = true;
+        setServerStatus(data);
+
+        if (pwInput) pwInput.value = '';
         alert(formatServerMessage(data));
     }
 
