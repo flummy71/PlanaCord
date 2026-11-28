@@ -1372,7 +1372,7 @@ def api_wifi_switch():
         return jsonify({"status": "error", "message": "Ungültiges Ziel (erwartet 'wap' oder 'home')."}), 400
 
     home_cfg = wm.load_home_wifi_config()
-    if target == "home" and (not home_cfg["ssid"] or not home_cfg["password"]):
+    if target == "home" and (not home_cfg.get("ssid") or not home_cfg.get("psk_hex")):
         return jsonify({
             "status": "error",
             "message": "Noch kein Heim-WLAN gespeichert! Bitte erst SSID und Passwort eintragen.",

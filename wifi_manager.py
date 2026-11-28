@@ -456,13 +456,11 @@ def switch_to_wap():
         "message": f"PlanaCord-WAP aktiv! Verbinde dich mit '{WAP_SSID}' -> http://{WAP_IP}:5000"
     }
 
-
 def switch_to_home_wifi():
     """
     Schaltet wlan0 gezielt ins gespeicherte Heim-WLAN um (z.B. für Updates).
-    SICHERHEITSNETZ (Auto-Fallback):
-      Schlägt die Verbindung fehl (falsches Passwort, Router außer Reichweite),
-      kehrt der Raspberry Pi automatisch ins 'PlanaCord-WAP' zurück!
+    Beendet vorher das aktive WAP und führt einen kurzen Scan durch, damit der
+    Raspberry-Pi-WLAN-Chip sauber vom AP- in den Client-Modus wechselt.
     """
     cfg = load_home_wifi_config()
     if not cfg["ssid"] or not cfg["psk_hex"]:
@@ -477,6 +475,17 @@ def switch_to_home_wifi():
     if not prep["ok"]:
         return prep
 
+    # Schritt 1: WAP sauber trennen, damit der WLAN-Chip in den Client-Modus wechselt
+    print(f"[WLAN] Beende {WAP_PROFILE} für sauberen Moduswechsel...")
+    _run_nmcli(["con", "down", WAP_PROFILE], use_sudo=True, timeout=15)
+    time.sleep(2.0)
+
+    # Schritt 2: Kurz nach Netzen scannen, damit die Heim-SSID im Cache bekannt ist
+    print("[WLAN] Scanne kurz nach verfügbaren Heim-WLANs...")
+    _run_nmcli(["dev", "wifi", "rescan"], use_sudo=True, timeout=15)
+    time.sleep(3.0)
+
+    # Schritt 3: Verbindung zum Heim-WLAN aufbauen
     print(f"[WLAN] Versuche Verbindung mit Heim-WLAN '{cfg['ssid']}' (Timeout: {SWITCH_TIMEOUT}s)...")
     up = _run_nmcli(["-w", str(SWITCH_TIMEOUT), "con", "up", HOME_PROFILE], use_sudo=True, timeout=SWITCH_TIMEOUT + 10)
 
@@ -492,6 +501,7 @@ def switch_to_home_wifi():
             "message": f"Mit Heim-WLAN '{cfg['ssid']}' verbunden (IP: {new_ip or 'unbekannt'})."
         }
 
+    # Aussperr-Schutz: Bei Fehler sofort wieder ins PlanaCord-WAP zurückschalten
     print(f"[WLAN WARNUNG] Heim-WLAN '{cfg['ssid']}' fehlgeschlagen ({up['stderr']}) -> Fallback auf PlanaCord-WAP!")
     _run_nmcli(["con", "up", WAP_PROFILE], use_sudo=True, timeout=25)
     return {
@@ -502,7 +512,6 @@ def switch_to_home_wifi():
             f"Aussperr-Schutz aktiv: PlanaCord-WAP '{WAP_SSID}' wurde wieder gestartet!"
         )
     }
-
 
 if __name__ == "__main__":
     print("=== SELBSTTEST wifi_manager.py (rein lesend) ===")
